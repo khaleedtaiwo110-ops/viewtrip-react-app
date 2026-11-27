@@ -729,7 +729,7 @@ export default function Home() {
         <WhyBookWithUs />
         <TrendingHotels />
         <AdventureActivities />
-        <Tours />
+        <Tours preview />
         <FloatingTravelAssistant />
       </div>
     </>

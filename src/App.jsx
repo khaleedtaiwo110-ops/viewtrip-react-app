@@ -1,7 +1,10 @@
+
 import React from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
+
 import Navbar from "./componentss/Navbar";
 import Footer from "./componentss/Footer";
+
 import Home from "./pages/Home";
 import Destinations from "./pages/Destinations";
 import Tours from "./pages/Tours";
@@ -20,23 +23,49 @@ import TermsAndConditions from "./pages/TermsAndConditions";
 import AITravelPlanner from "./pages/AITravelPlanner";
 import DestinationDetail from "./components/DestinationDetail";
 import FlightTracking from "./pages/FlightTracking";
+import Account from "./pages/Account";
+import CustomerDashboard from "./pages/CustomerDashboard";
+import CustomerBookings from "./pages/CustomerBookings";
+import BookingManagement from "./admin/BookingManagement";
+
+// Admin components
+import AdminLogin from "./admin/AdminLogin";
+import AdminDashboard from "./admin/AdminDashboard";
+import AdminLayout from "./admin/AdminLayout";
+import VisaManagement from "./admin/VisaManagement";
+import TourManagement from "./admin/TourManagement";
+import CustomerManagement from "./admin/CustomerManagement"; 
 
 
 function App() {
   const location = useLocation();
 
-  // Check if the current page is the home page
   const isHomePage = location.pathname === "/";
+  const isAdminRoute = location.pathname.startsWith("/admin");
 
+  // Admin pages have their own layout.
+  if (isAdminRoute) {
+    return (
+      <Routes>
+        <Route path="/admin/login" element={<AdminLogin />} />
+
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="visas" element={<VisaManagement />} />
+          <Route path="tours" element={<TourManagement />} />
+          <Route path="bookings" element={<BookingManagement />} />
+          <Route path="customers" element={<CustomerManagement />} />
+        </Route>
+      </Routes>
+    );
+  }
+
+  // Public website layout.
   return (
     <div className="flex flex-col min-h-screen bg-gray-50 text-gray-800 relative">
       <Navbar />
 
-      {/* 💡 SMART CONDITIONAL PADDING:
-        - If on Home Page: pt-0 (allows hero image to sit behind the transparent/fixed navbar beautifully)
-        - If on any OTHER page: pt-24 md:pt-28 (safely pushes internal content downwards so it's never covered)
-      */}
-      <main 
+      <main
         className={`flex-grow transition-all duration-300 ${
           isHomePage ? "pt-0" : "pt-24 md:pt-28"
         }`}
@@ -60,6 +89,9 @@ function App() {
           <Route path="/ai-travel-planner" element={<AITravelPlanner />} />
           <Route path="/destination/:id" element={<DestinationDetail />} />
           <Route path="/flight-tracking" element={<FlightTracking />} />
+          <Route path="/account/dashboard" element={<CustomerDashboard />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="/account/bookings" element={<CustomerBookings />} />
         </Routes>
       </main>
 

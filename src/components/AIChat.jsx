@@ -42,6 +42,7 @@ export default function AIChat() {
       "https://view-trip-travels-app.onrender.com/api/ai/chat",
       {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": "application/json"
       },

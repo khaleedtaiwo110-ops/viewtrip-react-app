@@ -3,6 +3,7 @@ import multer from "multer";
 import { createRequire } from "node:module";
 import { v2 as cloudinary } from "cloudinary";
 import Destination from "../models/Destination.js";
+import requireAdmin from "../../server/middleware/requireAdmin.js";
 
 const require = createRequire(import.meta.url);
 const CloudinaryStorage = require("multer-storage-cloudinary");
@@ -25,6 +26,48 @@ const storage = new CloudinaryStorage({
 
 const upload = multer({ storage });
 
+// Get all tour packages for admin dashboard
+router.get("/admin/all", requireAdmin, async (req, res) => {
+  try {
+    const destinations = await Destination.find()
+      .sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      destinations,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+});
+
+
+// GET one destination by ID
+router.get("/:id", async (req, res) => {
+  try {
+    const destination = await Destination.findById(req.params.id);
+
+    if (!destination) {
+      return res.status(404).json({
+        success: false,
+        message: "Tour package not found."
+      });
+    }
+
+    res.json({
+      success: true,
+      destination
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message
+    });
+  }
+});
 // 1. GET all destinations
 router.get("/", async (req, res) => {
   try {
@@ -36,12 +79,8 @@ router.get("/", async (req, res) => {
 });
 
 // 2. POST new destination (Admin Upload)
-router.post("/", upload.single("image"), async (req, res) => {
+router.post("/", requireAdmin, upload.single("image"), async (req, res) => {
   try {
-    if (req.headers["x-admin-secret"] !== process.env.ADMIN_SECRET) {
-      return res.status(403).json({ error: "Unauthorized admin access" });
-    }
-
     const { title, location, duration, price, description } = req.body;
     const newDestination = new Destination({
       title,
@@ -86,6 +125,75 @@ router.post("/:id/discussions", async (req, res) => {
     res.status(201).json(destination);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Update an existing tour package (Admin only)
+router.put("/:id", requireAdmin, upload.single("image"), async (req, res) => {
+  try {
+    const { title, location, duration, price, description } = req.body;
+
+    const updates = {
+      title,
+      location,
+      duration,
+      price,
+      description,
+    };
+
+    // Only replace the image if a new one was uploaded
+    if (req.file) {
+      updates.image = req.file.path;
+    }
+
+    const updatedDestination = await Destination.findByIdAndUpdate(
+      req.params.id,
+      updates,
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedDestination) {
+      return res.status(404).json({
+        success: false,
+        message: "Tour package not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      destination: updatedDestination,
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+});
+
+// Delete a tour package (Admin only)
+router.delete("/:id", requireAdmin, async (req, res) => {
+  try {
+    const deletedDestination = await Destination.findByIdAndDelete(
+      req.params.id
+    );
+
+    if (!deletedDestination) {
+      return res.status(404).json({
+        success: false,
+        message: "Tour package not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Tour package deleted successfully.",
+    });
+  } catch (err) {
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
   }
 });
 

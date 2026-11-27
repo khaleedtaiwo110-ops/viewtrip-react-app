@@ -3,19 +3,28 @@ import React, { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, MapPin, Clock, Star, MessageCircle,
-  Send, X, Plus, CalendarDays, Users, Image as ImageIcon,
-  MessageSquare, ChevronRight, ArrowUpRight, Loader2
+  ArrowLeft,
+  MapPin,
+  Clock,
+  Star,
+  MessageCircle,
+  Send,
+  X,
+  Image as ImageIcon,
+  MessageSquare,
+  ChevronRight,
+  ArrowUpRight,
+  Loader2,
 } from "lucide-react";
 import AdBanner from "../componentss/adsgoogle";
 
-const API_URL = "https://view-trip-travels-app.onrender.com/api/destinations";
+const API_URL =
+  "https://view-trip-travels-app.onrender.com/api/destinations";
 
-const Tours = () => {
+const Tours = ({ preview = false }) => {
   const [destinations, setDestinations] = useState([]);
   const [selectedDest, setSelectedDest] = useState(null);
   const [activeTab, setActiveTab] = useState("discussion");
-  const [showAdminModal, setShowAdminModal] = useState(false);
 
   const [thoughtForm, setThoughtForm] = useState({
     userName: "",
@@ -28,17 +37,6 @@ const Tours = () => {
     comment: "",
   });
 
-  const [adminForm, setAdminForm] = useState({
-    secret: "",
-    title: "",
-    location: "",
-    duration: "",
-    price: "",
-    description: "",
-    image: null,
-  });
-
-  const [loading, setLoading] = useState(false);
   const [posting, setPosting] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,10 +48,14 @@ const Tours = () => {
     try {
       const res = await fetch(API_URL);
 
-      if (!res.ok) throw new Error("Unable to load destinations");
+      if (!res.ok) {
+        throw new Error("Unable to load destinations");
+      }
 
       const data = await res.json();
-      const list = Array.isArray(data) ? data : data.destinations || [];
+      const list = Array.isArray(data)
+        ? data
+        : data.destinations || [];
 
       setDestinations(list);
 
@@ -77,7 +79,7 @@ const Tours = () => {
 
   // PREVENT BACKGROUND SCROLL WHEN DISCUSSION IS OPEN
   useEffect(() => {
-    if (selectedDest || showAdminModal) {
+    if (selectedDest) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -86,7 +88,7 @@ const Tours = () => {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [selectedDest, showAdminModal]);
+  }, [selectedDest]);
 
   // AVERAGE RATING
   const getAverageRating = (reviews = []) => {
@@ -102,62 +104,16 @@ const Tours = () => {
 
   // BOOKING
   const handleBookNow = (dest) => {
-    navigate(`/booking?tour=${encodeURIComponent(dest.title)}`);
-  };
-
-  // ADMIN UPLOAD
-  const handleAdminUpload = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-
-    const formData = new FormData();
-
-    formData.append("title", adminForm.title);
-    formData.append("location", adminForm.location);
-    formData.append("duration", adminForm.duration);
-    formData.append("price", adminForm.price);
-    formData.append("description", adminForm.description);
-    formData.append("image", adminForm.image);
-
-    try {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "x-admin-secret": adminForm.secret,
-        },
-        body: formData,
-      });
-
-      if (!res.ok) {
-        throw new Error("Upload failed. Check your admin credentials.");
-      }
-
-      setShowAdminModal(false);
-
-      setAdminForm({
-        secret: "",
-        title: "",
-        location: "",
-        duration: "",
-        price: "",
-        description: "",
-        image: null,
-      });
-
-      await fetchDestinations();
-      alert("Destination published successfully!");
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setLoading(false);
-    }
+    navigate(`/booking?tourId=${encodeURIComponent(dest._id)}`);
   };
 
   // POST COMMUNITY MESSAGE
   const handlePostThought = async (e) => {
     e.preventDefault();
 
-    if (!thoughtForm.userName.trim() || !thoughtForm.message.trim()) return;
+    if (!thoughtForm.userName.trim() || !thoughtForm.message.trim()) {
+      return;
+    }
 
     setPosting(true);
 
@@ -166,7 +122,9 @@ const Tours = () => {
         `${API_URL}/${selectedDest._id}/discussions`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
             userName: thoughtForm.userName.trim(),
             message: thoughtForm.message.trim(),
@@ -174,7 +132,9 @@ const Tours = () => {
         }
       );
 
-      if (!res.ok) throw new Error("Unable to post your message.");
+      if (!res.ok) {
+        throw new Error("Unable to post your message.");
+      }
 
       setThoughtForm((prev) => ({
         ...prev,
@@ -193,18 +153,27 @@ const Tours = () => {
   const handlePostReview = async (e) => {
     e.preventDefault();
 
-    if (!reviewForm.userName.trim() || !reviewForm.comment.trim()) return;
+    if (!reviewForm.userName.trim() || !reviewForm.comment.trim()) {
+      return;
+    }
 
     setPosting(true);
 
     try {
-      const res = await fetch(`${API_URL}/${selectedDest._id}/reviews`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reviewForm),
-      });
+      const res = await fetch(
+        `${API_URL}/${selectedDest._id}/reviews`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(reviewForm),
+        }
+      );
 
-      if (!res.ok) throw new Error("Unable to submit your review.");
+      if (!res.ok) {
+        throw new Error("Unable to submit your review.");
+      }
 
       setReviewForm({
         userName: "",
@@ -220,9 +189,12 @@ const Tours = () => {
     }
   };
 
+  // FORMAT DATE
   const formatDate = (date) => {
     if (!date) return "";
+
     const parsed = new Date(date);
+
     return Number.isNaN(parsed.getTime())
       ? ""
       : parsed.toLocaleDateString(undefined, {
@@ -232,72 +204,150 @@ const Tours = () => {
         });
   };
 
+  // HOMEPAGE PREVIEW: SHOW ONLY THREE PACKAGES
+  const displayedDestinations = preview
+    ? destinations.slice(0, 3)
+    : destinations;
+
   return (
-    <section className="min-h-screen bg-[#f8f9fc] pt-32 md:pt-36 pb-20">
+    <section
+      className={`bg-[#f7f8fc] pb-20 ${
+        preview
+          ? "pt-6"
+          : "min-h-screen pt-6 md:pt-8"
+      }`}
+    >
+      {/* HERO HEADER - ONLY ON FULL TOURS PAGE */}
+      {!preview && (
+        <div className="relative overflow-hidden mb-12 md:mb-14 bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-800 text-white">
+          <div className="absolute -top-24 -right-16 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl" />
+          <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-cyan-300/10 blur-3xl" />
 
-      {/* HERO HEADER */}
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 mb-12">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="relative max-w-7xl mx-auto px-5 sm:px-8 py-16 md:py-20">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div>
+                <span className="inline-flex items-center gap-2 text-indigo-200 uppercase tracking-[0.2em] text-xs font-bold">
+                  <span className="h-2 w-2 rounded-full bg-cyan-300" />
+                  Discover the world
+                </span>
 
-          <div>
-            <span className="text-indigo-600 uppercase tracking-[0.2em] text-xs font-bold">
-              Discover the world
-            </span>
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mt-4 tracking-tight leading-tight">
+                  Find your next{" "}
+                  <span className="text-cyan-300">
+                    adventure.
+                  </span>
+                </h1>
 
-            <h1 className="text-3xl sm:text-5xl font-bold text-gray-900 mt-3 tracking-tight">
-              Find your next <span className="text-indigo-600">adventure.</span>
-            </h1>
+                <p className="text-indigo-100/80 mt-5 max-w-xl leading-7 text-base sm:text-lg">
+                  Explore incredible destinations, discover exciting
+                  experiences and connect with other travellers
+                  before your journey begins.
+                </p>
 
-            <p className="text-gray-500 mt-4 max-w-xl leading-relaxed">
-              Explore incredible destinations, discover exciting experiences
-              and connect with other travellers before your journey begins.
-            </p>
+                <div className="flex flex-wrap gap-3 mt-8">
+                  <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/90 backdrop-blur">
+                    Curated travel experiences
+                  </span>
+
+                  <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm text-white/90 backdrop-blur">
+                    Real traveller conversations
+                  </span>
+                </div>
+              </div>
+
+              <div className="hidden lg:flex items-center justify-center">
+                <div className="relative w-72 h-64 rounded-[2rem] border border-white/20 bg-white/10 p-3 shadow-2xl backdrop-blur-sm rotate-3">
+                  <div className="h-full w-full rounded-[1.5rem] bg-gradient-to-br from-cyan-300/30 via-indigo-400/20 to-white/10 flex flex-col justify-end p-6">
+                    <span className="text-xs uppercase tracking-[0.2em] text-cyan-100">
+                      Your next journey
+                    </span>
+
+                    <span className="mt-2 text-3xl font-bold">
+                      Starts here.
+                    </span>
+
+                    <span className="mt-3 text-sm text-white/70">
+                      Explore. Connect. Experience.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-
-          <button
-            onClick={() => setShowAdminModal(true)}
-            className="flex items-center justify-center gap-2 bg-gray-900 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-600 transition-all shadow-lg"
-          >
-            <Plus size={19} />
-            Add Destination
-          </button>
-
         </div>
-      </div>
+      )}
 
       {/* DESTINATIONS */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        {/* HOMEPAGE PREVIEW HEADING */}
+        {preview && (
+          <div className="mb-8">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-600 mb-2">
+              Explore with ViewTrip
+            </p>
+
+            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900">
+              Discover Our Tour Packages
+            </h2>
+
+            <p className="text-gray-500 mt-3 max-w-2xl leading-7">
+              Find exciting destinations and carefully selected
+              travel experiences for your next adventure.
+            </p>
+          </div>
+        )}
 
         {pageLoading ? (
-          <div className="flex justify-center py-32">
-            <Loader2 className="animate-spin text-indigo-600" size={36} />
+          <div
+            className={`flex justify-center ${
+              preview ? "py-16" : "py-32"
+            }`}
+          >
+            <Loader2
+              className="animate-spin text-indigo-600"
+              size={36}
+            />
           </div>
         ) : error ? (
-          <div className="text-center py-24">
+          <div
+            className={`text-center ${
+              preview ? "py-12" : "py-24"
+            }`}
+          >
             <p className="text-gray-600 mb-4">{error}</p>
+
             <button
               onClick={fetchDestinations}
-              className="bg-indigo-600 text-white px-6 py-3 rounded-xl"
+              className="bg-indigo-600 text-white px-6 py-3 rounded-xl hover:bg-indigo-700 transition"
             >
               Try again
             </button>
           </div>
         ) : destinations.length === 0 ? (
-          <div className="text-center py-28 bg-white rounded-3xl border border-gray-100">
-            <ImageIcon size={42} className="mx-auto text-gray-300 mb-4" />
+          <div
+            className={`text-center bg-white rounded-3xl border border-gray-100 ${
+              preview ? "py-14" : "py-28"
+            }`}
+          >
+            <ImageIcon
+              size={42}
+              className="mx-auto text-gray-300 mb-4"
+            />
+
             <h3 className="text-xl font-bold text-gray-800">
               No destinations yet
             </h3>
+
             <p className="text-gray-500 mt-2">
               New travel experiences will appear here.
             </p>
           </div>
         ) : (
-
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-
-            {destinations.map((dest, index) => {
-              const average = getAverageRating(dest.reviews || []);
+            {displayedDestinations.map((dest, index) => {
+              const average = getAverageRating(
+                dest.reviews || []
+              );
 
               return (
                 <motion.article
@@ -305,13 +355,17 @@ const Tours = () => {
                   initial={{ opacity: 0, y: 25 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ duration: 0.45, delay: (index % 3) * 0.08 }}
-                  className="group bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col"
+                  transition={{
+                    duration: 0.45,
+                    delay: (index % 3) * 0.08,
+                  }}
+                  className="group bg-white rounded-[1.75rem] overflow-hidden border border-gray-100 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 flex flex-col"
                 >
-
                   {/* IMAGE */}
                   <div
-                    onClick={() => navigate(`/destination/${dest._id}`)}
+                    onClick={() =>
+                      navigate(`/destination/${dest._id}`)
+                    }
                     className="relative h-64 overflow-hidden cursor-pointer"
                   >
                     <img
@@ -324,14 +378,23 @@ const Tours = () => {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
                     <div className="absolute top-4 left-4 bg-white/95 backdrop-blur px-3 py-1.5 rounded-full text-xs font-bold text-gray-800 flex items-center gap-1.5">
-                      <MapPin size={13} className="text-indigo-600" />
+                      <MapPin
+                        size={13}
+                        className="text-indigo-600"
+                      />
                       {dest.location}
                     </div>
 
                     {average && (
                       <div className="absolute top-4 right-4 bg-white/95 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1">
-                        <Star size={13} fill="#eab308" color="#eab308" />
+                        <Star
+                          size={13}
+                          fill="#eab308"
+                          color="#eab308"
+                        />
+
                         {average}
+
                         <span className="text-gray-400 font-normal">
                           ({dest.reviews?.length || 0})
                         </span>
@@ -351,15 +414,20 @@ const Tours = () => {
 
                   {/* DETAILS */}
                   <div className="p-6 flex flex-col flex-1">
-
                     <div className="flex items-center gap-4 text-xs text-gray-500 mb-4">
                       <span className="flex items-center gap-1.5">
-                        <Clock size={15} className="text-indigo-500" />
+                        <Clock
+                          size={15}
+                          className="text-indigo-500"
+                        />
                         {dest.duration}
                       </span>
 
                       <span className="flex items-center gap-1.5">
-                        <MessageCircle size={15} className="text-indigo-500" />
+                        <MessageCircle
+                          size={15}
+                          className="text-indigo-500"
+                        />
                         {dest.discussions?.length || 0} discussions
                       </span>
                     </div>
@@ -369,19 +437,21 @@ const Tours = () => {
                     </p>
 
                     <div className="mt-auto border-t border-gray-100 pt-5">
-
                       <div className="flex items-center justify-between gap-3 mb-5">
                         <div>
                           <p className="text-xs text-gray-400 mb-1">
                             Starting from
                           </p>
+
                           <p className="text-xl font-bold text-indigo-600">
                             {dest.price}
                           </p>
                         </div>
 
                         <button
-                          onClick={() => navigate(`/destination/${dest._id}`)}
+                          onClick={() =>
+                            navigate(`/destination/${dest._id}`)
+                          }
                           className="text-sm font-semibold text-gray-500 hover:text-indigo-600 flex items-center gap-1"
                         >
                           Details <ArrowUpRight size={16} />
@@ -389,7 +459,6 @@ const Tours = () => {
                       </div>
 
                       <div className="grid grid-cols-2 gap-3">
-
                         <button
                           onClick={() => {
                             setActiveTab("discussion");
@@ -408,22 +477,35 @@ const Tours = () => {
                           Book Now
                           <ChevronRight size={17} />
                         </button>
-
                       </div>
                     </div>
                   </div>
                 </motion.article>
               );
             })}
+          </div>
+        )}
 
+        {/* VIEW MORE - HOMEPAGE ONLY */}
+        {preview && destinations.length > 0 && (
+          <div className="flex justify-center mt-10">
+            <button
+              onClick={() => navigate("/tours")}
+              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-8 py-3.5 rounded-xl shadow-lg transition-all hover:-translate-y-1"
+            >
+              View More Packages
+              <ChevronRight size={18} />
+            </button>
           </div>
         )}
       </div>
 
-      {/* BOTTOM AD */}
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 mt-16">
-        <AdBanner />
-      </div>
+      {/* BOTTOM AD - FULL TOURS PAGE ONLY */}
+      {!preview && (
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 mt-16">
+          <AdBanner />
+        </div>
+      )}
 
       {/* FULL SCREEN COMMUNITY EXPERIENCE */}
       <AnimatePresence>
@@ -436,11 +518,9 @@ const Tours = () => {
             transition={{ duration: 0.25 }}
             className="fixed inset-0 z-[10000] bg-white flex flex-col h-[100dvh] overflow-hidden"
           >
-
             {/* FULL SCREEN HEADER */}
             <header className="shrink-0 border-b border-gray-100 bg-white px-4 sm:px-8 py-4">
               <div className="max-w-6xl mx-auto flex items-center justify-between">
-
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     onClick={() => setSelectedDest(null)}
@@ -454,6 +534,7 @@ const Tours = () => {
                     <p className="text-xs text-indigo-600 font-bold uppercase tracking-wider">
                       Traveller community
                     </p>
+
                     <h2 className="font-bold text-gray-900 truncate">
                       {selectedDest.title}
                     </h2>
@@ -466,14 +547,12 @@ const Tours = () => {
                 >
                   <X size={18} /> Close
                 </button>
-
               </div>
             </header>
 
             {/* DESTINATION SUMMARY */}
             <div className="shrink-0 bg-[#f8f9fc] border-b border-gray-100">
               <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex items-center gap-4">
-
                 <img
                   src={selectedDest.image}
                   alt={selectedDest.title}
@@ -487,10 +566,13 @@ const Tours = () => {
 
                   <div className="flex flex-wrap gap-3 mt-2 text-xs text-gray-500">
                     <span className="flex items-center gap-1">
-                      <MapPin size={13} /> {selectedDest.location}
+                      <MapPin size={13} />
+                      {selectedDest.location}
                     </span>
+
                     <span className="flex items-center gap-1">
-                      <Clock size={13} /> {selectedDest.duration}
+                      <Clock size={13} />
+                      {selectedDest.duration}
                     </span>
                   </div>
                 </div>
@@ -501,14 +583,12 @@ const Tours = () => {
                 >
                   Book Trip
                 </button>
-
               </div>
             </div>
 
             {/* DISCUSSION / REVIEWS TABS */}
             <div className="shrink-0 border-b border-gray-100 bg-white">
               <div className="max-w-6xl mx-auto px-4 sm:px-8 flex gap-8">
-
                 <button
                   onClick={() => setActiveTab("discussion")}
                   className={`py-4 text-sm font-semibold border-b-2 transition flex items-center gap-2 ${
@@ -519,6 +599,7 @@ const Tours = () => {
                 >
                   <MessageCircle size={17} />
                   Community Chat
+
                   <span className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">
                     {selectedDest.discussions?.length || 0}
                   </span>
@@ -534,36 +615,31 @@ const Tours = () => {
                 >
                   <Star size={17} />
                   Reviews
+
                   <span className="text-xs bg-gray-100 px-2 py-0.5 rounded-full">
                     {selectedDest.reviews?.length || 0}
                   </span>
                 </button>
-
               </div>
             </div>
 
             {/* MAIN FULL SCREEN CONTENT */}
             <div className="flex-1 min-h-0 overflow-y-auto bg-[#f8f9fc]">
-
               <div className="max-w-4xl mx-auto px-4 sm:px-8 py-8">
-
                 {activeTab === "discussion" ? (
                   <>
-
-                    {/* CHAT INTRO */}
                     <div className="mb-8">
                       <h3 className="text-xl sm:text-2xl font-bold text-gray-900">
                         Talk about this destination
                       </h3>
+
                       <p className="text-sm text-gray-500 mt-2">
-                        Ask questions, exchange travel tips and connect with
-                        other people interested in this trip.
+                        Ask questions, exchange travel tips and connect
+                        with other people interested in this trip.
                       </p>
                     </div>
 
-                    {/* MESSAGES */}
                     <div className="space-y-5 pb-8">
-
                       {selectedDest.discussions?.length > 0 ? (
                         selectedDest.discussions.map((item) => (
                           <div
@@ -579,6 +655,7 @@ const Tours = () => {
                                 <span className="font-bold text-gray-900 text-sm">
                                   {item.userName}
                                 </span>
+
                                 <span className="text-xs text-gray-400">
                                   {formatDate(item.createdAt)}
                                 </span>
@@ -603,23 +680,20 @@ const Tours = () => {
                           </h4>
 
                           <p className="text-gray-500 text-sm mt-2 max-w-sm mx-auto">
-                            No one has posted here yet. Be the first to ask
-                            a question or share a travel tip.
+                            No one has posted here yet. Be the first to
+                            ask a question or share a travel tip.
                           </p>
                         </div>
                       )}
-
                     </div>
-
                   </>
                 ) : (
-
                   <>
-                    {/* REVIEWS */}
                     <div className="mb-8">
                       <h3 className="text-xl sm:text-2xl font-bold text-gray-900">
                         Traveller reviews
                       </h3>
+
                       <p className="text-sm text-gray-500 mt-2">
                         See what travellers think about this destination.
                       </p>
@@ -629,6 +703,7 @@ const Tours = () => {
                           <span className="text-3xl font-bold text-gray-900">
                             {getAverageRating(selectedDest.reviews || [])}
                           </span>
+
                           <div>
                             <div className="flex text-yellow-500">
                               {[1, 2, 3, 4, 5].map((star) => (
@@ -636,8 +711,13 @@ const Tours = () => {
                                   key={star}
                                   size={15}
                                   fill={
-                                    star <= Math.round(
-                                      Number(getAverageRating(selectedDest.reviews || []))
+                                    star <=
+                                    Math.round(
+                                      Number(
+                                        getAverageRating(
+                                          selectedDest.reviews || []
+                                        )
+                                      )
                                     )
                                       ? "currentColor"
                                       : "none"
@@ -645,6 +725,7 @@ const Tours = () => {
                                 />
                               ))}
                             </div>
+
                             <p className="text-xs text-gray-400 mt-1">
                               {selectedDest.reviews.length} reviews
                             </p>
@@ -670,6 +751,7 @@ const Tours = () => {
                                   <h4 className="font-bold text-sm text-gray-900">
                                     {rev.userName}
                                   </h4>
+
                                   <p className="text-xs text-gray-400 mt-1">
                                     {formatDate(rev.createdAt)}
                                   </p>
@@ -681,7 +763,11 @@ const Tours = () => {
                                   <Star
                                     key={star}
                                     size={14}
-                                    fill={star <= Number(rev.rating) ? "currentColor" : "none"}
+                                    fill={
+                                      star <= Number(rev.rating)
+                                        ? "currentColor"
+                                        : "none"
+                                    }
                                   />
                                 ))}
                               </div>
@@ -694,10 +780,15 @@ const Tours = () => {
                         ))
                       ) : (
                         <div className="bg-white rounded-3xl text-center py-16 px-6 border border-gray-100">
-                          <Star size={34} className="mx-auto text-yellow-400 mb-4" />
+                          <Star
+                            size={34}
+                            className="mx-auto text-yellow-400 mb-4"
+                          />
+
                           <h4 className="font-bold text-gray-900">
                             No reviews yet
                           </h4>
+
                           <p className="text-sm text-gray-500 mt-2">
                             Be the first traveller to review this destination.
                           </p>
@@ -705,18 +796,14 @@ const Tours = () => {
                       )}
                     </div>
                   </>
-
                 )}
-
               </div>
             </div>
 
             {/* FIXED MESSAGE COMPOSER */}
             <div className="shrink-0 bg-white border-t border-gray-200 px-4 sm:px-8 py-4">
               <div className="max-w-4xl mx-auto">
-
                 {activeTab === "discussion" ? (
-
                   <form onSubmit={handlePostThought}>
                     <div className="flex gap-3 mb-3">
                       <input
@@ -751,12 +838,19 @@ const Tours = () => {
 
                       <button
                         type="submit"
-                        disabled={posting || !thoughtForm.userName.trim() || !thoughtForm.message.trim()}
+                        disabled={
+                          posting ||
+                          !thoughtForm.userName.trim() ||
+                          !thoughtForm.message.trim()
+                        }
                         className="w-12 h-12 shrink-0 rounded-2xl bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 disabled:opacity-50 transition"
                         aria-label="Send message"
                       >
                         {posting ? (
-                          <Loader2 size={19} className="animate-spin" />
+                          <Loader2
+                            size={19}
+                            className="animate-spin"
+                          />
                         ) : (
                           <Send size={19} />
                         )}
@@ -764,12 +858,11 @@ const Tours = () => {
                     </div>
 
                     <p className="text-[11px] text-gray-400 mt-2">
-                      Keep conversations respectful and helpful to other travellers.
+                      Keep conversations respectful and helpful to other
+                      travellers.
                     </p>
                   </form>
-
                 ) : (
-
                   <form onSubmit={handlePostReview}>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                       <input
@@ -821,11 +914,18 @@ const Tours = () => {
 
                       <button
                         type="submit"
-                        disabled={posting || !reviewForm.userName.trim() || !reviewForm.comment.trim()}
+                        disabled={
+                          posting ||
+                          !reviewForm.userName.trim() ||
+                          !reviewForm.comment.trim()
+                        }
                         className="h-12 px-5 shrink-0 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-2"
                       >
                         {posting ? (
-                          <Loader2 size={17} className="animate-spin" />
+                          <Loader2
+                            size={17}
+                            className="animate-spin"
+                          />
                         ) : (
                           <>
                             Submit <Send size={16} />
@@ -834,165 +934,12 @@ const Tours = () => {
                       </button>
                     </div>
                   </form>
-
                 )}
-
               </div>
             </div>
-
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* ADMIN UPLOAD MODAL */}
-      <AnimatePresence>
-        {showAdminModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setShowAdminModal(false)}
-            className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ opacity: 0, y: 25, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 25 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl"
-            >
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h3 className="text-2xl font-bold text-gray-900">
-                    Add destination
-                  </h3>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Publish a new travel experience.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowAdminModal(false)}
-                  className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center"
-                >
-                  <X size={19} />
-                </button>
-              </div>
-
-              <form onSubmit={handleAdminUpload} className="space-y-4">
-
-                <input
-                  type="password"
-                  placeholder="Admin Secret Password"
-                  value={adminForm.secret}
-                  onChange={(e) => setAdminForm({
-                    ...adminForm,
-                    secret: e.target.value,
-                  })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                  required
-                />
-
-                <input
-                  type="text"
-                  placeholder="Destination title"
-                  value={adminForm.title}
-                  onChange={(e) => setAdminForm({
-                    ...adminForm,
-                    title: e.target.value,
-                  })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                  required
-                />
-
-                <input
-                  type="text"
-                  placeholder="Location (e.g. Kenya)"
-                  value={adminForm.location}
-                  onChange={(e) => setAdminForm({
-                    ...adminForm,
-                    location: e.target.value,
-                  })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                  required
-                />
-
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    placeholder="Duration"
-                    value={adminForm.duration}
-                    onChange={(e) => setAdminForm({
-                      ...adminForm,
-                      duration: e.target.value,
-                    })}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                    required
-                  />
-
-                  <input
-                    type="text"
-                    placeholder="Price"
-                    value={adminForm.price}
-                    onChange={(e) => setAdminForm({
-                      ...adminForm,
-                      price: e.target.value,
-                    })}
-                    className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500"
-                    required
-                  />
-                </div>
-
-                <textarea
-                  placeholder="Description and highlights"
-                  rows={4}
-                  value={adminForm.description}
-                  onChange={(e) => setAdminForm({
-                    ...adminForm,
-                    description: e.target.value,
-                  })}
-                  className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-indigo-500 resize-none"
-                  required
-                />
-
-                <div className="border border-dashed border-gray-300 rounded-xl p-4">
-                  <label className="text-sm font-semibold text-gray-700 block mb-2">
-                    Destination image
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setAdminForm({
-                      ...adminForm,
-                      image: e.target.files?.[0] || null,
-                    })}
-                    className="w-full text-sm"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-3.5 rounded-xl bg-indigo-600 text-white font-bold hover:bg-indigo-700 disabled:opacity-50 transition flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={18} className="animate-spin" />
-                      Publishing...
-                    </>
-                  ) : (
-                    "Publish Destination"
-                  )}
-                </button>
-
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
     </section>
   );
 };
