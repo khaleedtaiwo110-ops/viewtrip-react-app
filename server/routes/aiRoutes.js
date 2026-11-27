@@ -56,8 +56,7 @@ try {
         success: false,
         error: "Invalid conversation history.",
       });
-    }
-    
+    } 
     // Keep history in one consistent format.
     // aiService.js will convert assistant to Gemini's model role.
     const cleanHistory = history
@@ -91,7 +90,6 @@ try {
         "country nationality visaStatus visaType permittedStay visaFee processingTime requirements notes sourceUrl lastVerifiedAt"
       )
      .lean();  
-
     // Extract travel budget
     const budgetMatch = message.match(
       /(?:₦|NGN|N)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:naira|NGN)/i

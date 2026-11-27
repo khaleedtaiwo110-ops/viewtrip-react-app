@@ -36,7 +36,6 @@ import VisaManagement from "./admin/VisaManagement";
 import TourManagement from "./admin/TourManagement";
 import CustomerManagement from "./admin/CustomerManagement"; 
 
-
 function App() {
   const location = useLocation();
 
