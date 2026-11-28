@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import AdBanner from "../componentss/adsgoogle";
 
-const API_URL =
-  "https://view-trip-travels-app.onrender.com/api/destinations";
+import API_BASE_URL from "../config/api";
+
+const API_URL = `${API_BASE_URL}/api/destinations`;
 
 const Tours = ({ preview = false }) => {
   const [destinations, setDestinations] = useState([]);

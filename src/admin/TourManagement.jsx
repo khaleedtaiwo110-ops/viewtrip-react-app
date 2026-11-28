@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL || "https://view-trip-travels-app.onrender.com";
+import API_URL from "../config/api";
 
 const emptyForm = {
   title: "",

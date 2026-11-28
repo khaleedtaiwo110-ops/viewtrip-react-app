@@ -6,6 +6,7 @@ import { Search, X, AlertCircle, Plane } from "lucide-react";
 import FlightSearchForm from "../components/FlightSearchForm";
 import FlightCardList from "../components/FlightCardList";
 import PassengerModal from "../components/PassengerModal";
+import API_URL from "../config/api";
 
 export default function FlightOffers() {
   const location = useLocation();
@@ -91,7 +92,7 @@ export default function FlightOffers() {
 
           if (homeReturnDate) params.returnDate = homeReturnDate;
 
-          const res = await axios.get("https://view-trip-travels-app.onrender.com/api/flight-offers", {
+          const res = await axios.get(`${API_URL}/api/flight-offers`, {
             params,
             timeout: 60000
           });
@@ -168,7 +169,7 @@ export default function FlightOffers() {
 
       if (tripType === "return" && returnDate) params.returnDate = returnDate;
 
-      const res = await axios.get("https://view-trip-travels-app.onrender.com/api/flight-offers", {
+      const res = await axios.get(`${API_URL}/api/flight-offers`, {
         params,
         timeout: 60000
       });
@@ -192,7 +193,7 @@ export default function FlightOffers() {
     e.preventDefault();
     try {
       const payload = { flight: selectedFlight, passenger: passengers };
-      const res = await axios.post("https://view-trip-travels-app.onrender.com/api/book-flight", payload);
+      const res = await axios.post(`${API_URL}/api/book-flight`, payload);
       if (res.data.success) {
         alert("Flight booking payload verified and ready for GDS ticket issuance!");
         setShowBookingForm(false);

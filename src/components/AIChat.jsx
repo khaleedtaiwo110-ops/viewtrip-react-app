@@ -2,6 +2,7 @@
 import { useState } from "react";
 import ChatMessage from "./ChatMessage";
 import TripRecommendation from "./TripRecommendation";
+import API_URL from "../config/api";
 
 export default function AIChat() {
   const [messages, setMessages] = useState([
@@ -39,7 +40,7 @@ export default function AIChat() {
     console.log("Sending message to ViewTrip AI...");
 
     const response = await fetch(
-      "https://view-trip-travels-app.onrender.com/api/ai/chat",
+      `${API_URL}/api/ai/chat`,
       {
       method: "POST",
       credentials: "include",

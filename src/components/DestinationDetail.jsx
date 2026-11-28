@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 
-const API_URL = "https://view-trip-travels-app.onrender.com/api/destinations";
+import API_BASE_URL from "../config/api";
+
+const API_URL = `${API_BASE_URL}/api/destinations`;
 
 const DestinationDetail = () => {
   const { id } = useParams();

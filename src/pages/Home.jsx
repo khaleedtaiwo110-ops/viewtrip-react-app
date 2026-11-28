@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import API_URL from "../config/api";
 import {
   Plane,
   BedDouble,
@@ -142,7 +143,7 @@ export default function Home() {
         adults: guests,
       });
 
-      const res = await fetch(`https://view-trip-travels-app.onrender.com/api/hotels?${params}`);
+      const res = await fetch(`${API_URL}/api/hotels?${params}`);
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
 
       const data = await res.json();

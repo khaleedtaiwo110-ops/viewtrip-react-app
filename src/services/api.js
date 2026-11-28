@@ -1,8 +1,10 @@
-// src/services/api.js
+
+import API_BASE_URL from "../config/api";
+
 export const fetchAmadeusData = async (query) => {
   try {
     const response = await fetch(
-      `http://localhost:5000/api/search?keyword=${encodeURIComponent(query)}`
+      `${API_BASE_URL}/api/search?keyword=${encodeURIComponent(query)}`
     );
 
     if (!response.ok) {
@@ -12,9 +14,8 @@ export const fetchAmadeusData = async (query) => {
     const data = await response.json();
     return Array.isArray(data) ? data : [];
   } catch (error) {
-    console.error("❌ API error:", error);
+    console.error("Failed to fetch Amadeus data:", error);
     return [];
   }
 };
-
 

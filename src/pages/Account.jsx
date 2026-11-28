@@ -13,9 +13,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 
-const API_URL = import.meta.env.DEV
-  ? "http://localhost:5000"
-  : "https://view-trip-travels-app.onrender.com";
+import API_URL from "../config/api";
 
 export default function Account() {
   const navigate = useNavigate();

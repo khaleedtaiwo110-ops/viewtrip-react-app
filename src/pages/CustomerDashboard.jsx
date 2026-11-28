@@ -14,9 +14,7 @@ import {
   RefreshCw
 } from "lucide-react";
 
-const API_URL = import.meta.env.DEV
-  ? "http://localhost:5000"
-  : "https://view-trip-travels-app.onrender.com";
+import API_URL from "../config/api";
 
 const formatDate = (date) => {
   if (!date) return "Date to be confirmed";

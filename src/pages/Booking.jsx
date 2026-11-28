@@ -8,9 +8,7 @@ import {
 } from "lucide-react";
 import AdBanner from "../componentss/adsgoogle";
 
-const API_URL = import.meta.env.DEV
-  ? "http://localhost:5000"
-  : "https://view-trip-travels-app.onrender.com";
+import API_URL from "../config/api";
 
 const Booking = () => {
   const location = useLocation();

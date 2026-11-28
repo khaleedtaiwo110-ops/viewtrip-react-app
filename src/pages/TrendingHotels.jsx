@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import AdBanner from "../componentss/adsgoogle";
+import API_URL from "../config/api";
 
 /**
  * TrendingHotels.jsx
@@ -119,7 +120,7 @@ export default function TrendingHotels() {
         limit, // even if backend ignores, we'll slice
       });
 
-      const url = `https://view-trip-travels-app.onrender.com/api/hotels?${params}`;
+      const url = `${API_URL}/api/hotels?${params}`;
       const res = await fetch(url);
       const data = await res.json();
 
