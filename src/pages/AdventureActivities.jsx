@@ -123,7 +123,7 @@ export default function AdventureActivities() {
 
         ))}
       </motion.div>
-      <AdBanner />
+      {/* <AdBanner /> */}
     </section>
   );
 }
