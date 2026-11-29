@@ -297,7 +297,7 @@ export default function TrendingHotels() {
 
   // ---------- Render ----------
   return (
-    <section className="py-12 bg-gray-100 w-full">
+    <section className="pt-6 pb-3 md:py-12 bg-gray-100 w-full">
       <div className="container mx-auto px-4">
         <h2 className="text-3xl font-bold mb-2 text-center">Explore Trending Hotels</h2>
 
@@ -410,7 +410,7 @@ export default function TrendingHotels() {
           )}
         </div>
 
-        <AdBanner />
+        {/* <AdBanner /> */}
 
         {/* ===== VIEW-ALL MODAL / PAGE ===== */}
         <AnimatePresence>

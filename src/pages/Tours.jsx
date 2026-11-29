@@ -16,7 +16,6 @@ import {
   ArrowUpRight,
   Loader2,
 } from "lucide-react";
-import AdBanner from "../componentss/adsgoogle";
 
 import API_BASE_URL from "../config/api";
 
