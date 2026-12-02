@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import API_URL from "../config/api";
 
@@ -54,6 +55,7 @@ const getCategoryLabel = (status) => {
 };
 
 export default function VisaDirectory() {
+  const navigate = useNavigate();
   const [countriesData, setCountriesData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -582,13 +584,31 @@ export default function VisaDirectory() {
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => setSelectedCountry(null)}
-              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition cursor-pointer"
-            >
-              Done
-            </button>
+            
+<div className="space-y-3">
+  <button
+    type="button"
+    onClick={() => {
+      const country = selectedCountry.name;
+
+      navigate(
+        `/booking?type=visa&country=${encodeURIComponent(country)}`
+      );
+    }}
+    className="w-full py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm transition cursor-pointer shadow-lg shadow-orange-500/20"
+  >
+    Book Now →
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setSelectedCountry(null)}
+    className="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer"
+  >
+    Close
+  </button>
+</div>
+
           </div>
         </div>
       )}

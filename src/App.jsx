@@ -4,6 +4,7 @@ import { Routes, Route, useLocation } from "react-router-dom";
 
 import Navbar from "./componentss/Navbar";
 import Footer from "./componentss/Footer";
+import ScrollToTop from "./components/ScrollToTop";
 
 import Home from "./pages/Home";
 import Destinations from "./pages/Destinations";
@@ -63,6 +64,7 @@ function App() {
   return (
     <div className="flex flex-col min-h-screen bg-gray-50 text-gray-800 relative">
       <Navbar />
+      <ScrollToTop />
 
       <main
         className={`flex-grow transition-all duration-300 ${

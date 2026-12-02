@@ -15,6 +15,7 @@ export default function AIChat() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState([]);
+  const [flightResults, setFlightResults] = useState(null);
 
   const sendMessage = async (event) => {
   event.preventDefault();
@@ -32,6 +33,7 @@ export default function AIChat() {
   setInput("");
   setLoading(true);
   setRecommendations([]);
+  setFlightResults(null);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60000);
@@ -70,11 +72,15 @@ let data;
 
 try {
   data = JSON.parse(responseText);
+  console.log("API RESPONSE KEYS:", Object.keys(data));
+  console.log("FLIGHT RESULTS RECEIVED:", data.flightResults);
+  console.log("FLIGHT OFFERS:", data.flightResults?.offers);
 } catch (error) {
   throw new Error(
     `Invalid backend response (HTTP ${response.status}). Check the console for details.`
   );
 }
+
 
 if (!response.ok) {
   throw new Error(data.error || "ViewTrip AI request failed.");
@@ -93,6 +99,16 @@ setMessages(prev => [
 ]);
 
     setRecommendations(data.recommendations || []);
+
+if (data.flightResults) {
+  console.log("Travelport flight results:", data.flightResults);
+  console.log(
+    "First flight offer:",
+    data.flightResults.offers?.[0]
+  );
+
+  setFlightResults(data.flightResults);
+}
 
   } catch (error) {
     console.error("ViewTrip AI frontend error:", error);
@@ -156,6 +172,33 @@ setMessages(prev => [
                 key={trip.id}
                 trip={trip}
               />
+            ))}
+          </div>
+        )}
+
+                {flightResults && (
+          <div className="border-t pt-5 mb-5">
+            <h2 className="font-bold text-lg mb-2">
+              Available Flights
+            </h2>
+
+            <p className="text-sm text-gray-500 mb-4">
+              {flightResults.totalOffers} flight options found
+            </p>
+
+            {flightResults.offers?.map((offer, index) => (
+              <div
+                key={offer.id || index}
+                className="border rounded-xl p-4 mb-3"
+              >
+                <p className="font-semibold">
+                  Flight option {index + 1}
+                </p>
+
+                <pre className="text-xs overflow-x-auto whitespace-pre-wrap mt-2">
+                  {JSON.stringify(offer, null, 2)}
+                </pre>
+              </div>
             ))}
           </div>
         )}

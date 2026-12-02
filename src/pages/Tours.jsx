@@ -219,7 +219,7 @@ const Tours = ({ preview = false }) => {
     >
       {/* HERO HEADER - ONLY ON FULL TOURS PAGE */}
       {!preview && (
-        <div className="relative overflow-hidden mb-12 md:mb-14 bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-800 text-white">
+        <div className="relative overflow-hidden mb-12 md:mb-14 bg-linear-to-br from-slate-950 via-indigo-950 to-indigo-800 text-white">
           <div className="absolute -top-24 -right-16 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl" />
           <div className="absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-cyan-300/10 blur-3xl" />
 
@@ -499,13 +499,6 @@ const Tours = ({ preview = false }) => {
           </div>
         )}
       </div>
-
-      {/* BOTTOM AD - FULL TOURS PAGE ONLY */}
-      {!preview && (
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 mt-16">
-          <AdBanner />
-        </div>
-      )}
 
       {/* FULL SCREEN COMMUNITY EXPERIENCE */}
       <AnimatePresence>

@@ -56,6 +56,52 @@ const createTicketBookingTool = {
   },
 };
 
+
+const searchFlightsTool = {
+  name: "searchFlights",
+  description:
+    "Searches real available flights through ViewTrip's Travelport connection. Use only when the customer has supplied a confirmed departure airport, destination airport, departure date and passenger details. Never invent airport codes or dates. Ask the customer for missing or ambiguous details first.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      origin: {
+  type: Type.STRING,
+  description: "Departure city or airport name exactly as supplied by the customer",
+},
+destination: {
+  type: Type.STRING,
+  description: "Destination city or airport name exactly as supplied by the customer",
+},
+      date: {
+        type: Type.STRING,
+        description: "Departure date in YYYY-MM-DD format",
+      },
+      returnDate: {
+        type: Type.STRING,
+        description: "Optional return date in YYYY-MM-DD format",
+      },
+      adults: {
+        type: Type.NUMBER,
+        description: "Number of adult passengers",
+      },
+      children: {
+        type: Type.NUMBER,
+        description: "Number of child passengers",
+      },
+      infants: {
+        type: Type.NUMBER,
+        description: "Number of infant passengers",
+      },
+      travelClass: {
+        type: Type.STRING,
+        description: "Economy, PremiumEconomy, Business or First",
+      },
+    },
+    required: ["origin", "destination", "date"],
+  },
+};
+
+
 function getErrorStatus(error) {
   return Number(
     error?.status ||
@@ -147,6 +193,34 @@ You are the official AI Travel Assistant for ViewTrip Travels.
 
 Your job is to help customers understand ViewTrip's services
 and plan their trips.
+
+FLIGHT SEARCH RULES:
+
+1. When a customer requests actual flight availability,
+   use the searchFlights function only after collecting
+   the required details.
+
+2. Required details are departure airport, destination
+   airport and departure date.
+
+3. Ask for missing details instead of guessing.
+
+4. Never invent airport codes, flight schedules,
+   airlines, prices or availability.
+
+5. If a city has multiple airports, ask the customer
+   which airport they prefer.
+
+6. Default to one adult in Economy only when the
+   customer has not specified otherwise.
+
+7. A flight search is not a booking or ticket purchase.
+
+8. Search results must come from Travelport.,
+
+9. Use the airport directory supplied in WEBSITE DATA to identify airports.
+10. Pass the customer's city or airport name to searchFlights. Do not invent IATA codes.
+11. If a city has multiple airports, ask the customer to choose one before searching.
 
 STRICT INFORMATION RULES:
 
@@ -287,7 +361,7 @@ ${JSON.stringify(websiteData ?? {})}
       maxOutputTokens: 700,
       tools: [
         {
-          functionDeclarations: [createTicketBookingTool],
+          functionDeclarations: [searchFlightsTool],
         },
       ],
     });
@@ -327,32 +401,18 @@ ${JSON.stringify(websiteData ?? {})}
     throw friendlyError;
   }
 
-  // Handle booking function calls.
-  if (response.functionCalls?.length) {
-    const call = response.functionCalls[0];
+  // Handle real flight-search requests.
+if (response.functionCalls?.length) {
+  const call = response.functionCalls[0];
 
-    if (call.name === "createTicketBooking") {
-      if (typeof saveBookingCallback !== "function") {
-        throw new Error("Booking service is unavailable.");
-      }
-
-      const bookingResult = await saveBookingCallback(call.args);
-
-      if (
-        !bookingResult?.referenceId ||
-        !bookingResult?.paymentUrl
-      ) {
-        throw new Error(
-          "Booking service did not return a valid booking."
-        );
-      }
-
-      return {
-        reply: `Your booking has been created. Reference: ${bookingResult.referenceId}. Payment: ${bookingResult.paymentUrl}`,
-        bookingCreated: bookingResult,
-      };
-    }
+  if (call.name === "searchFlights") {
+    return {
+      reply: "I'm checking available flights for you.",
+      bookingCreated: null,
+      flightSearchRequest: call.args,
+    };
   }
+}
 
   const reply = response.text;
 

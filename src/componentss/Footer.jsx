@@ -14,13 +14,13 @@ const Footer = () => {
             We help you discover destinations, book flights, and explore the world — all in one place.
           </p>
           <div className="flex items-center mt-4 space-x-3">
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
+            <a href="https://web.facebook.com/viewtriptravels" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
               <Facebook size={20} />
             </a>
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="hover:text-pink-400">
+            <a href="https://www.instagram.com/viewtriptravels/" target="_blank" rel="noopener noreferrer" className="hover:text-pink-400">
               <Instagram size={20} />
             </a>
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
+            <a href="https://x.com" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400">
               <Twitter size={20} />
             </a>
           </div>

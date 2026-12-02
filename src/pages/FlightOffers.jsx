@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, AlertCircle, Plane } from "lucide-react";
 import FlightSearchForm from "../components/FlightSearchForm";
 import FlightCardList from "../components/FlightCardList";
-import PassengerModal from "../components/PassengerModal";
 import API_URL from "../config/api";
 
 export default function FlightOffers() {
@@ -20,10 +19,6 @@ export default function FlightOffers() {
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [selectedFlight, setSelectedFlight] = useState(null);
-  const [showBookingForm, setShowBookingForm] = useState(false);
-
-
   const [adults, setAdults] = useState(1);
   const [children, setChildren] = useState(0);
   const [infants, setInfants] = useState(0);
@@ -36,8 +31,6 @@ export default function FlightOffers() {
   const [selectedOriginName, setSelectedOriginName] = useState("");
   const [selectedDestName, setSelectedDestName] = useState("");
 
-  // --- Passenger Dynamic Form array ---
-  const [passengers, setPassengers] = useState([]);
 
   // === 🔄 AUTOMATIC HOME SEARCH INTERCEPTOR ===
   useEffect(() => {
@@ -76,7 +69,6 @@ export default function FlightOffers() {
         setError("");
         setLoading(true);
         setResults(null);
-        setSelectedFlight(null);
 
         try {
           const params = { 
@@ -118,14 +110,6 @@ export default function FlightOffers() {
       .catch((err) => console.error("Failed to load airports file:", err));
   }, []);
 
-  useEffect(() => {
-    const newPaxRows = [];
-    for (let i = 0; i < adults; i++) newPaxRows.push({ type: "ADULT", firstName: "", lastName: "", dateOfBirth: "", gender: "MALE" });
-    for (let i = 0; i < children; i++) newPaxRows.push({ type: "CHILD", firstName: "", lastName: "", dateOfBirth: "", gender: "MALE" });
-    for (let i = 0; i < infants; i++) newPaxRows.push({ type: "INFANT", firstName: "", lastName: "", dateOfBirth: "", gender: "MALE" });
-    setPassengers(newPaxRows);
-  }, [adults, children, infants]);
-
   const filteredAirports = airportsList.filter((item) => {
     if (!item) return false;
     const code = (item.code || item.Code || item.iata || item.IATA || "").toLowerCase();
@@ -141,7 +125,6 @@ export default function FlightOffers() {
     setError("");
     setLoading(true);
     setResults(null);
-    setSelectedFlight(null);
 
     if (!origin || !destination || !date) {
       setError("Please ensure Origin, Destination, and Departure Date are selected.");
@@ -183,25 +166,6 @@ export default function FlightOffers() {
     }
   };
 
-  const updatePassengerField = (index, field, value) => {
-    const updated = [...passengers];
-    updated[index][field] = value;
-    setPassengers(updated);
-  };
-
-  const handleBookingSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      const payload = { flight: selectedFlight, passenger: passengers };
-      const res = await axios.post(`${API_URL}/api/book-flight`, payload);
-      if (res.data.success) {
-        alert("Flight booking payload verified and ready for GDS ticket issuance!");
-        setShowBookingForm(false);
-      }
-    } catch (err) {
-      alert("Booking transmission failed.");
-    }
-  };
 
 
   const flightList = Array.isArray(results?.offers) ? results.offers : (Array.isArray(results) ? results : []);
@@ -278,14 +242,16 @@ export default function FlightOffers() {
             </div>
           ) : (
             <FlightCardList
-              flightList={flightList}
-              adults={adults}
-              travelClass={travelClass}
-              origin={origin}
-              destination={destination}
-              setSelectedFlight={setSelectedFlight}
-              setShowBookingForm={setShowBookingForm}
-            />
+  flightList={flightList}
+  adults={adults}
+  travelClass={travelClass}
+  origin={origin}
+  destination={destination}
+  date={date}
+  returnDate={returnDate}
+  tripType={tripType}
+  passengerCount={adults + children + infants}
+/>
           )}
         </div>
       </div>
@@ -360,17 +326,6 @@ export default function FlightOffers() {
           </div>
         )}
       </AnimatePresence>
-
-      <PassengerModal
-        showBookingForm={showBookingForm}
-        setShowBookingForm={setShowBookingForm}
-        selectedFlight={selectedFlight}
-        origin={origin}
-        destination={destination}
-        passengers={passengers}
-        updatePassengerField={updatePassengerField}
-        handleBookingSubmit={handleBookingSubmit}
-      />
     </div>
   );
 }
