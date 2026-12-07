@@ -16,8 +16,7 @@ import {
   MapPin,
   Compass,
   Luggage,
-  ArrowUpRight,
-  Menu
+  ArrowUpRight
 } from "lucide-react";
 
 const STORAGE_KEY = "viewtrip_ai_chat_sessions";
@@ -78,6 +77,7 @@ const loadSessions = () => {
 
 export default function FloatingTravelAssistant() {
   const [sessions, setSessions] = useState(loadSessions);
+
   const [activeSessionId, setActiveSessionId] = useState(
     () => loadSessions()[0]?.id
   );
@@ -119,7 +119,7 @@ export default function FloatingTravelAssistant() {
     }
   }, [messages, loading, isOpen]);
 
-  // Focus the input when opened
+  // Focus input when opened
   useEffect(() => {
     if (isOpen) {
       const timer = setTimeout(() => inputRef.current?.focus(), 400);
@@ -127,7 +127,7 @@ export default function FloatingTravelAssistant() {
     }
   }, [isOpen]);
 
-  // Prevent background scrolling while the assistant is open
+  // Prevent background scrolling
   useEffect(() => {
     if (!isOpen) return;
 
@@ -258,7 +258,10 @@ export default function FloatingTravelAssistant() {
 
     const updatedMessages = [
       ...messages,
-      { role: "user", content: message }
+      {
+        role: "user",
+        content: message
+      }
     ];
 
     updateSessionMessages(
@@ -271,7 +274,10 @@ export default function FloatingTravelAssistant() {
     setLoading(true);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    const timeout = setTimeout(
+      () => controller.abort(),
+      60000
+    );
 
     try {
       const history = messages
@@ -298,8 +304,14 @@ export default function FloatingTravelAssistant() {
 
       const data = await response.json();
 
+      console.log("ViewTrip AI API response:", data);
+      console.log("Flight results received:", data.flightResults);
+      console.log("Flight offers:", data.flightResults?.offers);
+
       if (!response.ok) {
-        throw new Error(data.error || "ViewTrip AI request failed.");
+        throw new Error(
+          data.error || "ViewTrip AI request failed."
+        );
       }
 
       const replyContent =
@@ -309,13 +321,16 @@ export default function FloatingTravelAssistant() {
         throw new Error("The AI returned an empty response.");
       }
 
+      // Save assistant response AND flight results
       updateSessionMessages(currentSessionId, [
         ...updatedMessages,
         {
           role: "assistant",
-          content: replyContent
+          content: replyContent,
+          flightResults: data.flightResults || null
         }
       ]);
+
     } catch (error) {
       console.error("ViewTrip AI error:", error);
 
@@ -393,7 +408,8 @@ export default function FloatingTravelAssistant() {
 
                   <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-1">
                     {sessions.map((session) => {
-                      const isActive = session.id === activeSessionId;
+                      const isActive =
+                        session.id === activeSessionId;
 
                       return (
                         <div
@@ -455,7 +471,9 @@ export default function FloatingTravelAssistant() {
               <header className="h-[76px] shrink-0 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-7">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
-                    onClick={() => setShowSidebar((previous) => !previous)}
+                    onClick={() =>
+                      setShowSidebar((previous) => !previous)
+                    }
                     className="p-2.5 rounded-xl hover:bg-gray-100 text-gray-600 transition"
                     title="Toggle conversation history"
                   >
@@ -531,7 +549,9 @@ export default function FloatingTravelAssistant() {
                           return (
                             <button
                               key={suggestion.title}
-                              onClick={() => sendMessage(suggestion.prompt)}
+                              onClick={() =>
+                                sendMessage(suggestion.prompt)
+                              }
                               disabled={loading}
                               className="group text-left bg-white border border-gray-200 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-100/60 rounded-2xl p-4 transition disabled:opacity-50"
                             >
@@ -560,75 +580,131 @@ export default function FloatingTravelAssistant() {
                     </div>
                   )}
 
-                  
-{/* MESSAGES */}
-<div className="space-y-7">
-  {messages.map((msg, index) => (
-    <div
-      key={index}
-      className={`flex gap-3 ${
-        msg.role === "user" ? "justify-end" : "justify-start"
-      }`}
-    >
-      {msg.role === "assistant" && (
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <Sparkles size={17} />
-        </div>
-      )}
+                  {/* MESSAGES */}
+                  <div className="space-y-7">
+                    {messages.map((msg, index) => (
+                      <div
+                        key={index}
+                        className={`flex gap-3 ${
+                          msg.role === "user"
+                            ? "justify-end"
+                            : "justify-start"
+                        }`}
+                      >
+                        {msg.role === "assistant" && (
+                          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <Sparkles size={17} />
+                          </div>
+                        )}
 
-      <div
-        className={`max-w-[92%] sm:max-w-[82%] px-5 py-4 rounded-2xl ${
-          msg.role === "user"
-            ? "bg-blue-600 text-white rounded-br-sm shadow-md shadow-blue-100 text-sm leading-7"
-            : "bg-white text-gray-700 rounded-bl-sm border border-gray-100 shadow-sm"
-        }`}
-      >
-        {msg.role === "assistant" ? (
-          <div className="text-[14px] leading-7 text-slate-600
-            [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:text-[#10243e] [&_h1]:mb-4
-            [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#10243e] [&_h2]:mt-7 [&_h2]:mb-3
-            [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#10243e] [&_h3]:mt-5 [&_h3]:mb-2
-            [&_p]:mb-3 [&_p]:leading-7
-            [&_strong]:font-bold [&_strong]:text-[#10243e]
-            [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_ul]:mb-4
-            [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-2 [&_ol]:mb-4
-            [&_li]:pl-1
-            [&_hr]:my-6 [&_hr]:border-gray-100
-            [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-4 [&_blockquote]:text-gray-500
-          ">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {msg.content}
-            </ReactMarkdown>
-          </div>
-        ) : (
-          <div className="whitespace-pre-wrap">
-            {msg.content}
-          </div>
-        )}
-      </div>
-    </div>
-  ))}
+                        <div
+                          className={`max-w-[92%] sm:max-w-[82%] px-5 py-4 rounded-2xl ${
+                            msg.role === "user"
+                              ? "bg-blue-600 text-white rounded-br-sm shadow-md shadow-blue-100 text-sm leading-7"
+                              : "bg-white text-gray-700 rounded-bl-sm border border-gray-100 shadow-sm w-full"
+                          }`}
+                        >
+                          {msg.role === "assistant" ? (
+                            <>
+                              {/* ASSISTANT TEXT */}
+                              <div className="text-[14px] leading-7 text-slate-600
+                                [&_h1]:text-2xl [&_h1]:font-extrabold [&_h1]:text-[#10243e] [&_h1]:mb-4
+                                [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-[#10243e] [&_h2]:mt-7 [&_h2]:mb-3
+                                [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-[#10243e] [&_h3]:mt-5 [&_h3]:mb-2
+                                [&_p]:mb-3 [&_p]:leading-7
+                                [&_strong]:font-bold [&_strong]:text-[#10243e]
+                                [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_ul]:mb-4
+                                [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-2 [&_ol]:mb-4
+                                [&_li]:pl-1
+                                [&_hr]:my-6 [&_hr]:border-gray-100
+                                [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-4 [&_blockquote]:text-gray-500
+                              ">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {msg.content}
+                                </ReactMarkdown>
+                              </div>
 
-  {loading && (
-    <div className="flex items-center gap-3">
-      <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center">
-        <Sparkles size={17} />
-      </div>
+                              {/* TRAVELPORT FLIGHT RESULTS */}
+                              {msg.flightResults && (
+                                <div className="mt-5 space-y-4">
+                                  <div className="flex items-center justify-between gap-3">
+                                    <h3 className="font-bold text-lg text-[#10243e]">
+                                      Available Flights
+                                    </h3>
 
-      <div className="bg-white border border-gray-100 shadow-sm rounded-2xl px-5 py-4 flex items-center gap-2">
-        <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" />
-        <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce [animation-delay:150ms]" />
-        <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce [animation-delay:300ms]" />
-        <span className="text-xs text-gray-500 ml-2">
-          Planning your next adventure...
-        </span>
-      </div>
-    </div>
-  )}
+                                    <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full shrink-0">
+                                      {msg.flightResults.totalOffers ??
+                                        msg.flightResults.offers?.length ??
+                                        0}{" "}
+                                      options
+                                    </span>
+                                  </div>
 
-  <div ref={bottomRef} />
-</div>
+                                  {Array.isArray(
+                                    msg.flightResults.offers
+                                  ) &&
+                                    msg.flightResults.offers.map(
+                                      (offer, offerIndex) => (
+                                        <div
+                                          key={offer.id || offerIndex}
+                                          className="border border-gray-200 rounded-xl p-4 bg-white"
+                                        >
+                                          <h4 className="font-bold text-gray-800 mb-2">
+                                            Flight option {offerIndex + 1}
+                                          </h4>
 
+                                          <pre className="text-xs text-gray-600 whitespace-pre-wrap break-words overflow-x-auto">
+                                            {JSON.stringify(
+                                              offer,
+                                              null,
+                                              2
+                                            )}
+                                          </pre>
+                                        </div>
+                                      )
+                                    )}
+
+                                  {(!Array.isArray(
+                                    msg.flightResults.offers
+                                  ) ||
+                                    msg.flightResults.offers.length === 0) && (
+                                    <p className="text-sm text-gray-500">
+                                      No individual flight offers were included
+                                      in this response. Please check the API
+                                      response.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="whitespace-pre-wrap">
+                              {msg.content}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    {loading && (
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                          <Sparkles size={17} />
+                        </div>
+
+                        <div className="bg-white border border-gray-100 shadow-sm rounded-2xl px-5 py-4 flex items-center gap-2">
+                          <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" />
+                          <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce [animation-delay:150ms]" />
+                          <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce [animation-delay:300ms]" />
+                          <span className="text-xs text-gray-500 ml-2">
+                            Planning your next adventure...
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div ref={bottomRef} />
+                  </div>
                 </div>
               </main>
 
@@ -645,7 +721,9 @@ export default function FloatingTravelAssistant() {
                     <input
                       ref={inputRef}
                       value={input}
-                      onChange={(event) => setInput(event.target.value)}
+                      onChange={(event) =>
+                        setInput(event.target.value)
+                      }
                       placeholder="Ask anything about your next trip..."
                       className="flex-1 min-w-0 bg-transparent px-3 py-3 text-sm outline-none text-gray-800 placeholder:text-gray-400"
                       disabled={loading}

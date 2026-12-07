@@ -1,0 +1,997 @@
+﻿{
+    "success":  true,
+    "provider":  "Hotelbeds",
+    "results":  {
+                    "version":  "1.0",
+                    "from":  1,
+                    "to":  1000,
+                    "total":  27,
+                    "auditData":  {
+                                      "processTime":  "23",
+                                      "timestamp":  "2026-12-06 15:10:08.996",
+                                      "requestHost":  "102.89.82.152",
+                                      "serverId":  "hotel-content-api-7cb445fcb-zwbff",
+                                      "environment":  "[int, awseucentral1, k8s, secret, hotel-content-api-7cb445fcb-zwbff]",
+                                      "release":  ""
+                                  },
+                    "destinations":  [
+                                         {
+                                             "code":  "4XL",
+                                             "name":  {
+                                                          "content":  "Ebonyi"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Abakalik",
+                                                               "description":  {
+                                                                                   "content":  "Abakalik"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  8,
+                                                               "name":  "Ebonyi Area",
+                                                               "description":  {
+                                                                                   "content":  "Ebonyi Area"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XM",
+                                             "name":  {
+                                                          "content":  "Gombe"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Akko",
+                                                               "description":  {
+                                                                                   "content":  "Akko"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XO",
+                                             "name":  {
+                                                          "content":  "Adamawa"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Demsa",
+                                                               "description":  {
+                                                                                   "content":  "Demsa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  13,
+                                                               "name":  "Yola North",
+                                                               "description":  {
+                                                                                   "content":  "Yola North"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  14,
+                                                               "name":  "Yola South",
+                                                               "description":  {
+                                                                                   "content":  "Yola South"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XP",
+                                             "name":  {
+                                                          "content":  "Kano"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  4,
+                                                               "name":  "Fagge",
+                                                               "description":  {
+                                                                                   "content":  "Fagge"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  9,
+                                                               "name":  "Gezawa",
+                                                               "description":  {
+                                                                                   "content":  "Gezawa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  15,
+                                                               "name":  "Karaye",
+                                                               "description":  {
+                                                                                   "content":  "Karaye"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  24,
+                                                               "name":  "Minjibir",
+                                                               "description":  {
+                                                                                   "content":  "Minjibir"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  32,
+                                                               "name":  "Tarauni",
+                                                               "description":  {
+                                                                                   "content":  "Tarauni"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  37,
+                                                               "name":  "Ungogo",
+                                                               "description":  {
+                                                                                   "content":  "Ungogo"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  42,
+                                                               "name":  "Dala",
+                                                               "description":  {
+                                                                                   "content":  "Dala"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XT",
+                                             "name":  {
+                                                          "content":  "Kwara"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Asa",
+                                                               "description":  {
+                                                                                   "content":  "Asa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  3,
+                                                               "name":  "Kaiama",
+                                                               "description":  {
+                                                                                   "content":  "Kaiama"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  4,
+                                                               "name":  "Moro",
+                                                               "description":  {
+                                                                                   "content":  "Moro"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  13,
+                                                               "name":  "Ilorin East",
+                                                               "description":  {
+                                                                                   "content":  "Ilorin East"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  14,
+                                                               "name":  "Ilorin South",
+                                                               "description":  {
+                                                                                   "content":  "Ilorin South"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  15,
+                                                               "name":  "IlorinWe",
+                                                               "description":  {
+                                                                                   "content":  "IlorinWe"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  16,
+                                                               "name":  "Irepodun",
+                                                               "description":  {
+                                                                                   "content":  "Irepodun"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XU",
+                                             "name":  {
+                                                          "content":  "Niger"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  5,
+                                                               "name":  "Lavun",
+                                                               "description":  {
+                                                                                   "content":  "Lavun"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  19,
+                                                               "name":  "Bida",
+                                                               "description":  {
+                                                                                   "content":  "Bida"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  21,
+                                                               "name":  "Bosso",
+                                                               "description":  {
+                                                                                   "content":  "Bosso"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  22,
+                                                               "name":  "Chanchaga",
+                                                               "description":  {
+                                                                                   "content":  "Chanchaga"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XV",
+                                             "name":  {
+                                                          "content":  "Sokoto"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  14,
+                                                               "name":  "Wamakko",
+                                                               "description":  {
+                                                                                   "content":  "Wamakko"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4XZ",
+                                             "name":  {
+                                                          "content":  "Bauchi"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  9,
+                                                               "name":  "Tafawa-B",
+                                                               "description":  {
+                                                                                   "content":  "Tafawa-B"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  10,
+                                                               "name":  "Toro",
+                                                               "description":  {
+                                                                                   "content":  "Toro"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  12,
+                                                               "name":  "Bauchi Area",
+                                                               "description":  {
+                                                                                   "content":  "Bauchi Area"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "4Y0",
+                                             "name":  {
+                                                          "content":  "Bayelsa"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Brass",
+                                                               "description":  {
+                                                                                   "content":  "Brass"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  8,
+                                                               "name":  "Yenegoa",
+                                                               "description":  {
+                                                                                   "content":  "Yenegoa"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "ABV",
+                                             "name":  {
+                                                          "content":  "Abuja"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Abuja",
+                                                               "description":  {
+                                                                                   "content":  "Abuja"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Asokoro",
+                                                               "description":  {
+                                                                                   "content":  "Asokoro"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  4,
+                                                               "name":  "Maimata",
+                                                               "description":  {
+                                                                                   "content":  "Maimata"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  5,
+                                                               "name":  "Garki",
+                                                               "description":  {
+                                                                                   "content":  "Garki"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  6,
+                                                               "name":  "Wuse",
+                                                               "description":  {
+                                                                                   "content":  "Wuse"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  7,
+                                                               "name":  "Gwarinpa",
+                                                               "description":  {
+                                                                                   "content":  "Gwarinpa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  8,
+                                                               "name":  "Jabi",
+                                                               "description":  {
+                                                                                   "content":  "Jabi"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  9,
+                                                               "name":  "Kubwa",
+                                                               "description":  {
+                                                                                   "content":  "Kubwa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  10,
+                                                               "name":  "Kado",
+                                                               "description":  {
+                                                                                   "content":  "Kado"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  11,
+                                                               "name":  "Wamba",
+                                                               "description":  {
+                                                                                   "content":  "Wamba"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  12,
+                                                               "name":  "Kuje",
+                                                               "description":  {
+                                                                                   "content":  "Kuje"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA2",
+                                                                    "name":  {
+                                                                                 "content":  "Abuja Area"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "BJE",
+                                             "name":  {
+                                                          "content":  "Ijebu Ode"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Ijebu Ode Area",
+                                                               "description":  {
+                                                                                   "content":  "Ijebu Ode Area"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "BSA",
+                                             "name":  {
+                                                          "content":  "Asaba"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Asaba Area",
+                                                               "description":  {
+                                                                                   "content":  "Asaba Area"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "CBQ",
+                                             "name":  {
+                                                          "content":  "Calabar "
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Calabar",
+                                                               "description":  {
+                                                                                   "content":  "CALABAR"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA7",
+                                                                    "name":  {
+                                                                                 "content":  "Calabar Region"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "EDO",
+                                             "name":  {
+                                                          "content":  "Edo"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Benin City",
+                                                               "description":  {
+                                                                                   "content":  "Benin City"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA6",
+                                                                    "name":  {
+                                                                                 "content":  "Edo"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "EIK",
+                                             "name":  {
+                                                          "content":  "Ekiti"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Ikogosi",
+                                                               "description":  {
+                                                                                   "content":  "Ikogosi"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Ado Ekiti",
+                                                               "description":  {
+                                                                                   "content":  "Ado Ekiti"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "ENU",
+                                             "name":  {
+                                                          "content":  "Enugu"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Enugu",
+                                                               "description":  {
+                                                                                   "content":  "Enugu"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA5",
+                                                                    "name":  {
+                                                                                 "content":  "Enugu"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "IBA",
+                                             "name":  {
+                                                          "content":  "Ibadan"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Oyo State",
+                                                               "description":  {
+                                                                                   "content":  "Oyo State"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA4",
+                                                                    "name":  {
+                                                                                 "content":  "Ibadan"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "LOS",
+                                             "name":  {
+                                                          "content":  "Lagos"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Lagos",
+                                                               "description":  {
+                                                                                   "content":  "Lagos"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Ikoyi",
+                                                               "description":  {
+                                                                                   "content":  "Ikoyi"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  3,
+                                                               "name":  "Ikeja",
+                                                               "description":  {
+                                                                                   "content":  "Ikeja"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  4,
+                                                               "name":  "Anthony Village",
+                                                               "description":  {
+                                                                                   "content":  "Anthony Village"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  5,
+                                                               "name":  "Festac Town",
+                                                               "description":  {
+                                                                                   "content":  "Festac Town"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  6,
+                                                               "name":  "Lekki",
+                                                               "description":  {
+                                                                                   "content":  "Lekki"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  7,
+                                                               "name":  "Victoria Island",
+                                                               "description":  {
+                                                                                   "content":  "Victoria Island"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  8,
+                                                               "name":  "Surulere",
+                                                               "description":  {
+                                                                                   "content":  "Surulere"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  9,
+                                                               "name":  "Lagos Airport",
+                                                               "description":  {
+                                                                                   "content":  "Lagos Airport"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  10,
+                                                               "name":  "Lagos Area",
+                                                               "description":  {
+                                                                                   "content":  "Lagos Area"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  11,
+                                                               "name":  "Apapa",
+                                                               "description":  {
+                                                                                   "content":  "Apapa"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  12,
+                                                               "name":  "Ikorodu",
+                                                               "description":  {
+                                                                                   "content":  "Ikorodu"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  13,
+                                                               "name":  "Lagos island",
+                                                               "description":  {
+                                                                                   "content":  "Lagos island"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  19,
+                                                               "name":  "Ifo",
+                                                               "description":  {
+                                                                                   "content":  "Ifo"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  20,
+                                                               "name":  "Odogbolu",
+                                                               "description":  {
+                                                                                   "content":  "Odogbolu"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  21,
+                                                               "name":  "Badagry",
+                                                               "description":  {
+                                                                                   "content":  "Badagry"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  22,
+                                                               "name":  "Epe Area",
+                                                               "description":  {
+                                                                                   "content":  "Epe Area"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA1",
+                                                                    "name":  {
+                                                                                 "content":  "Lagos"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1,
+                                                                                  2,
+                                                                                  3
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "NUD",
+                                             "name":  {
+                                                          "content":  "Olorunda"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Osogbo",
+                                                               "description":  {
+                                                                                   "content":  "Osogbo"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "ODN",
+                                             "name":  {
+                                                          "content":  "Ondo"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Akure",
+                                                               "description":  {
+                                                                                   "content":  "Akure"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Owo",
+                                                               "description":  {
+                                                                                   "content":  "Owo"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  3,
+                                                               "name":  "Ondo city",
+                                                               "description":  {
+                                                                                   "content":  "Ondo city"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "OGU",
+                                             "name":  {
+                                                          "content":  "OGUN"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Abeokuta",
+                                                               "description":  {
+                                                                                   "content":  "Abeokuta"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "ONI",
+                                             "name":  {
+                                                          "content":  "Onitsha"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Awka",
+                                                               "description":  {
+                                                                                   "content":  "Awka"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Idemili South",
+                                                               "description":  {
+                                                                                   "content":  "Idemili South"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "PHC",
+                                             "name":  {
+                                                          "content":  "Port Harcourt"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Port Harcourt City",
+                                                               "description":  {
+                                                                                   "content":  "Port Harcourt City"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Owerri",
+                                                               "description":  {
+                                                                                   "content":  "Owerri"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  3,
+                                                               "name":  "Umuahia",
+                                                               "description":  {
+                                                                                   "content":  "Umuahia"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "QUO",
+                                             "name":  {
+                                                          "content":  "Akwa Ibom"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Uyo ",
+                                                               "description":  {
+                                                                                   "content":  "Uyo"
+                                                                               }
+                                                           },
+                                                           {
+                                                               "zoneCode":  2,
+                                                               "name":  "Eket",
+                                                               "description":  {
+                                                                                   "content":  "Eket"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+                                                                {
+                                                                    "groupZoneCode":  "NIGERIA8",
+                                                                    "name":  {
+                                                                                 "content":  "Akwa Ibom"
+                                                                             },
+                                                                    "zones":  [
+                                                                                  1,
+                                                                                  2
+                                                                              ]
+                                                                }
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "TDL",
+                                             "name":  {
+                                                          "content":  "Delta"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Warri",
+                                                               "description":  {
+                                                                                   "content":  "Warri"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "UDK",
+                                             "name":  {
+                                                          "content":  "Kaduna"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Kaduna South",
+                                                               "description":  {
+                                                                                   "content":  "Kaduna South"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         },
+                                         {
+                                             "code":  "ZIH",
+                                             "name":  {
+                                                          "content":  "Ahiazu-Mbaise"
+                                                      },
+                                             "countryCode":  "NG",
+                                             "isoCode":  "NG",
+                                             "zones":  [
+                                                           {
+                                                               "zoneCode":  1,
+                                                               "name":  "Ahiazu",
+                                                               "description":  {
+                                                                                   "content":  "Ahiazu"
+                                                                               }
+                                                           }
+                                                       ],
+                                             "groupZones":  [
+
+                                                            ]
+                                         }
+                                     ]
+                }
+}

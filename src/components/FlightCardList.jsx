@@ -504,10 +504,7 @@ export default function FlightCardList({
 
           const logoUrl = getAirlineLogo(carrierCode);
 
-          const flightUniqueId =
-            flight?.id ||
-            flight?.reference ||
-            `flight-${flightIdx}`;
+          const flightUniqueId = `flight-${flight?.id || flight?.reference || "offer"}-${flightIdx}`;
 
           const isDetailsOpen =
             expandedFlightId === flightUniqueId;
@@ -867,7 +864,7 @@ export default function FlightCardList({
                           return (
 
                             <div
-                              key={seg?.id || `${flightUniqueId}-segment-${segIdx}`}
+                              key={`${flightUniqueId}-segment-${segIdx}`}
                               className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
                             >
 

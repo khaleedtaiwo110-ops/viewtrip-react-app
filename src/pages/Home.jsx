@@ -18,7 +18,7 @@ import {
   ChevronDown
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import TrendingHotels from "./TrendingHotels";
+import HomeTrendingHotels from "../componentss/HomeTrendingHotels";
 import Tours from "./Tours";
 import AdBanner from "../componentss/adsgoogle";
 import { useNavigate } from "react-router-dom";
@@ -728,7 +728,7 @@ export default function Home() {
         </div>
         
         <WhyBookWithUs />
-        <TrendingHotels />
+        <HomeTrendingHotels />
         <AdventureActivities />
         <Tours preview />
         <FloatingTravelAssistant />

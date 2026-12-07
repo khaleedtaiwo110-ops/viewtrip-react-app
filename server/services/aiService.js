@@ -2,7 +2,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 
-
 dotenv.config();
 
 const ai = new GoogleGenAI({
@@ -56,22 +55,24 @@ const createTicketBookingTool = {
   },
 };
 
-
+// FLIGHT SEARCH TOOL
 const searchFlightsTool = {
   name: "searchFlights",
   description:
-    "Searches real available flights through ViewTrip's Travelport connection. Use only when the customer has supplied a confirmed departure airport, destination airport, departure date and passenger details. Never invent airport codes or dates. Ask the customer for missing or ambiguous details first.",
+    "Searches real available flights through ViewTrip's Travelport connection. Use only when the customer has supplied a confirmed departure airport, destination airport and departure date. Never invent airport codes or dates. Ask the customer for missing or ambiguous details first.",
   parameters: {
     type: Type.OBJECT,
     properties: {
       origin: {
-  type: Type.STRING,
-  description: "Departure city or airport name exactly as supplied by the customer",
-},
-destination: {
-  type: Type.STRING,
-  description: "Destination city or airport name exactly as supplied by the customer",
-},
+        type: Type.STRING,
+        description:
+          "Departure city or airport name exactly as supplied by the customer",
+      },
+      destination: {
+        type: Type.STRING,
+        description:
+          "Destination city or airport name exactly as supplied by the customer",
+      },
       date: {
         type: Type.STRING,
         description: "Departure date in YYYY-MM-DD format",
@@ -101,6 +102,48 @@ destination: {
   },
 };
 
+// HOTEL SEARCH TOOL
+const searchHotelsTool = {
+  name: "searchHotels",
+  description:
+    "Searches real hotel availability and rates through ViewTrip's direct Hotelbeds integration. Use only when the customer has provided a destination, its country, check-in date and check-out date. Ask for missing information before searching. Never invent hotel availability, rates or property details.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      destination: {
+        type: Type.STRING,
+        description: "Hotel destination city or destination name",
+      },
+      countryCode: {
+        type: Type.STRING,
+        description:
+          "Two-letter ISO country code, for example NG, GB, US, FR or AE",
+      },
+      checkIn: {
+        type: Type.STRING,
+        description: "Check-in date in YYYY-MM-DD format",
+      },
+      checkOut: {
+        type: Type.STRING,
+        description: "Check-out date in YYYY-MM-DD format",
+      },
+      adults: {
+        type: Type.NUMBER,
+        description: "Number of adult guests. Default to 1 if not specified.",
+      },
+      rooms: {
+        type: Type.NUMBER,
+        description: "Number of rooms. Default to 1 if not specified.",
+      },
+    },
+    required: [
+      "destination",
+      "countryCode",
+      "checkIn",
+      "checkOut",
+    ],
+  },
+};
 
 function getErrorStatus(error) {
   return Number(
@@ -144,7 +187,6 @@ async function generateWithFallback(contents, config) {
       console.log(`Gemini response received from ${model}.`);
 
       return response;
-
     } catch (error) {
       lastError = error;
 
@@ -171,7 +213,7 @@ async function generateWithFallback(contents, config) {
         throw error;
       }
 
-      console.warn(`Trying the next available Gemini model...`);
+      console.warn("Trying the next available Gemini model...");
     }
   }
 
@@ -216,11 +258,50 @@ FLIGHT SEARCH RULES:
 
 7. A flight search is not a booking or ticket purchase.
 
-8. Search results must come from Travelport.,
+8. Flight search results must come from Travelport.
 
-9. Use the airport directory supplied in WEBSITE DATA to identify airports.
-10. Pass the customer's city or airport name to searchFlights. Do not invent IATA codes.
-11. If a city has multiple airports, ask the customer to choose one before searching.
+9. Use the airport directory supplied in WEBSITE DATA
+   to identify airports.
+
+10. Pass the customer's city or airport name to
+    searchFlights. Do not invent IATA codes.
+
+11. If a city has multiple airports, ask the customer
+    to choose one before searching.
+
+HOTEL SEARCH RULES:
+
+1. When a customer requests actual hotel availability
+   or rates, use the searchHotels function.
+
+2. Collect the destination, country, check-in date
+   and check-out date before searching.
+
+3. Ask for missing or ambiguous information.
+   Never guess travel dates or countries.
+
+4. Use the customer's stated number of adults and rooms.
+   Default to one adult and one room only when unspecified.
+
+5. Use the two-letter country code corresponding
+   to the customer's destination.
+
+6. Hotel searches must use ViewTrip's direct
+   Hotelbeds integration.
+
+7. Never use MongoDB hotel catalogue data as live
+   availability or pricing.
+
+8. Never invent hotel names, room availability,
+   rates or booking confirmation.
+
+9. If Hotelbeds returns no available hotels, explain
+   that no availability was returned.
+
+10. A hotel search is not a reservation or booking.
+
+11. If Hotelbeds is unavailable or its quota is exhausted,
+    explain that live hotel search is temporarily unavailable.
 
 STRICT INFORMATION RULES:
 
@@ -306,8 +387,6 @@ confirmation.
 
 Never claim a booking has been created unless the booking
 service actually confirms successful creation.
-Never claim a booking has been created unless the booking
-service actually confirms successful creation.
 
 WEBSITE DATA:
 ${JSON.stringify(websiteData ?? {})}
@@ -361,11 +440,13 @@ ${JSON.stringify(websiteData ?? {})}
       maxOutputTokens: 700,
       tools: [
         {
-          functionDeclarations: [searchFlightsTool],
+          functionDeclarations: [
+            searchFlightsTool,
+            searchHotelsTool,
+          ],
         },
       ],
     });
-
   } catch (error) {
     console.error("ViewTrip Gemini request failed:", error);
 
@@ -393,27 +474,58 @@ ${JSON.stringify(websiteData ?? {})}
     const friendlyError = new Error(friendlyMessage);
 
     friendlyError.status =
-      status === 429 ? 429 :
-      [400, 401, 403].includes(status) ? status : 503;
+      status === 429
+        ? 429
+        : [400, 401, 403].includes(status)
+          ? status
+          : 503;
 
     friendlyError.cause = error;
 
     throw friendlyError;
   }
 
-  // Handle real flight-search requests.
-if (response.functionCalls?.length) {
-  const call = response.functionCalls[0];
+  // TEMPORARY GEMINI RESPONSE DIAGNOSTICS
+console.log("========== GEMINI RESPONSE DEBUG ==========");
+console.log(
+  "FUNCTION CALLS:",
+  JSON.stringify(
+    (response.functionCalls || []).map((call) => ({
+      name: call.name,
+      args: call.args,
+    })),
+    null,
+    2
+  )
+);
+console.log(
+  "TEXT RESPONSE:",
+  String(response.text || "").slice(0, 3000)
+);
+console.log("============================================");
 
-  if (call.name === "searchFlights") {
-    return {
-      reply: "I'm checking available flights for you.",
-      bookingCreated: null,
-      flightSearchRequest: call.args,
-    };
+  // Handle real flight and hotel search requests.
+  if (response.functionCalls?.length) {
+    const call = response.functionCalls[0];
+
+    if (call.name === "searchFlights") {
+      return {
+        reply: "I'm checking available flights for you.",
+        bookingCreated: null,
+        flightSearchRequest: call.args,
+      };
+    }
+
+    if (call.name === "searchHotels") {
+      return {
+        reply: "I'm checking available hotels for you.",
+        bookingCreated: null,
+        hotelSearchRequest: call.args,
+      };
+    }
   }
-}
 
+  // Return Gemini's normal text response when no tool is requested.
   const reply = response.text;
 
   if (!reply) {

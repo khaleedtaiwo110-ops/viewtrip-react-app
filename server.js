@@ -13,6 +13,9 @@ import flightTrackingRouter from "./routes/flightTracking.js";
 import visaRoutes from "./server/routes/visaRoutes.js";
 import customerAuthRoutes from "./server/routes/customerAuth.js";
 import flightRoutes from "./server/routes/flightRoutes.js";
+import { testHotelbedsConnection } from "./server/integrations/hotelbeds/hotelbedsTest.js";
+import hotelbedsRoutes from "./server/routes/hotelbedsRoutes.js";
+import hotelRoutes from "./server/routes/hotelRoutes.js";
 
 import {
   sendBookingEmails,
@@ -52,7 +55,7 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 
 // ==========================================
@@ -65,6 +68,9 @@ app.use("/api/flight-tracking", flightTrackingRouter);
 app.use("/api/admin", adminAuthRoutes);
 app.use("/api/visas", visaRoutes);
 app.use("/api/customer", customerAuthRoutes);
+app.use("/api/hotelbeds", hotelbedsRoutes);
+app.use("/api/hotels", hotelRoutes);
+
 
 // Travelport flight search and pricing routes.
 // Existing endpoints remain:
@@ -538,6 +544,12 @@ app.patch(
     }
   }
 );
+
+app.get("/api/hotelbeds/test", async (req, res) => {
+  const result = await testHotelbedsConnection();
+
+  res.status(result.success ? 200 : 502).json(result);
+});
 
 // ==========================================
 // CONNECT DATABASE AND START SERVER

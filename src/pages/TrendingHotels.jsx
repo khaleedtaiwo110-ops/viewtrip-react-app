@@ -1,511 +1,856 @@
-import React, { useEffect, useRef, useState, useMemo } from "react";
+﻿
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import AdBanner from "../componentss/adsgoogle";
 import API_URL from "../config/api";
 
-/**
- * TrendingHotels.jsx
- * Fully featured trending hotels widget:
- * - auto-rotates trending cities every 60s
- * - geolocation -> maps.co reverse lookup fallback
- * - fetch up to N hotels per city (slice to 5 for carousel)
- * - images, skeletons, modal "view all", pagination, filters, sort
- * - star ratings, amenity badges (api -> fallback generation)
- * - saves preferred city to localStorage
- */
+const API_BASE = `${API_URL}`.replace(/\/+$/, "");
+const PAGE_SIZE = 20;
+const FALLBACK_IMAGE = "/images/hotel4.webp";
 
-// ---------- Config ----------
-const defaultHotels = [
-  { name: "Grand Palace Hotel", location: "Paris, France", price: 250, image: "/images/hotel6.avif", rating: 4.6 },
-  { name: "Ocean View Resort", location: "Lagos, Nigeria", price: 400, image: "/images/hotel8.jpg", rating: 4.4 },
-  { name: "City Lights Hotel", location: "Dubai, UAE", price: 180, image: "/images/hotel10.jpg", rating: 4.2 },
-];
+const getHotelImage = (hotel) => {
+  const images = Array.isArray(hotel?.images) ? hotel.images : [];
+  const sorted = [...images].sort(
+    (a, b) => (a.visualOrder ?? 999) - (b.visualOrder ?? 999)
+  );
 
-const trendingCities = [
-  { cityCode: "PAR", cityName: "Paris" },
-  { cityCode: "DXB", cityName: "Dubai" },
-  { cityCode: "LOS", cityName: "Lagos" },
-  { cityCode: "BKK", cityName: "Bangkok" },
-  { cityCode: "NYC", cityName: "New York" },
-];
+  const image = sorted.find((item) => item?.path)?.path;
 
-const CAROUSEL_DISPLAY_COUNT = 10; // how many cards shown from fetched data
-const AUTO_ROTATE_MS = 60000; // 60s rotate
-const CAROUSEL_AUTOSCROLL_MS = 5000; // card auto-scroll inside carousel container
+  if (!image) return FALLBACK_IMAGE;
+  if (/^https?:\/\//i.test(image)) return image;
 
-// ---------- Helpers ----------
-const formatPrice = (p) => (p === "N/A" ? "N/A" : `$${p}`);
-const safe = (v, fallback) => (v === undefined || v === null ? fallback : v);
-
-// generate realistic fallback rating 3.5-4.9
-const generateRating = () => {
-  return +(3.5 + Math.random() * 1.4).toFixed(1);
+  return `https://photos.hotelbeds.com/giata/${image.replace(/^\/+/, "")}`;
 };
 
-// generate amenity badges fallback
-const sampleAmenities = ["Free WiFi", "Free Breakfast", "Pool", "Gym", "Airport Shuttle", "Spa"];
-const genAmenities = () => {
-  const count = Math.floor(Math.random() * 3) + 1;
-  const shuffled = sampleAmenities.sort(() => 0.5 - Math.random());
-  return shuffled.slice(0, count);
+const getHotelImageUrl = (path) => {
+  if (!path) return FALLBACK_IMAGE;
+  if (/^https?:\/\//i.test(path)) return path;
+
+  return `https://photos.hotelbeds.com/giata/${String(path).replace(/^\/+/, "")}`;
 };
 
-// default fallback image
-const DEFAULT_IMG = "/images/hotel4.webp ";
+const getHotelGalleryImages = (hotel) => {
+  const images = Array.isArray(hotel?.images) ? hotel.images : [];
 
-// format dates (yyyy-mm-dd)
-const isoDate = (d = new Date()) => d.toISOString().split("T")[0];
+  return [
+    ...new Set(
+      images
+        .filter((image) => image?.path)
+        .sort(
+          (a, b) => (a.visualOrder ?? 999) - (b.visualOrder ?? 999)
+        )
+        .map((image) => getHotelImageUrl(image.path))
+    )
+  ].slice(0, 8);
+};
 
-// ---------- Small UI subcomponents ----------
-function StarRating({ value }) {
-  const v = Math.min(5, Math.max(0, value || generateRating()));
-  const full = Math.floor(v);
-  const half = v - full >= 0.5;
+const getFacilityLabel = (facility) => {
+  if (typeof facility === "string") return facility;
+
   return (
-    <div className="flex items-center gap-1 text-yellow-500">
-      {Array.from({ length: full }).map((_, i) => <span key={"f"+i}>★</span>)}
-      {half && <span>☆</span>}
-      {Array.from({ length: 5 - full - (half ? 1 : 0) }).map((_, i) => <span key={"e"+i} className="text-gray-300">★</span>)}
-      <span className="text-sm text-gray-600 ml-2"> {v.toFixed(1)}</span>
-    </div>
+    facility?.description?.content ||
+    (typeof facility?.description === "string"
+      ? facility.description
+      : "") ||
+    facility?.name?.content ||
+    (typeof facility?.name === "string" ? facility.name : "") ||
+    (facility?.facilityCode != null
+      ? `Facility code ${facility.facilityCode}`
+      : "Facility information")
+  );
+};
+
+const getHotelLocation = (hotel) =>
+  [hotel?.city, hotel?.countryCode].filter(Boolean).join(", ");
+
+const getHotelCategory = (hotel) =>
+  hotel?.starCategory || hotel?.categoryCode || "Category unavailable";
+
+const getHotelDescription = (description) => {
+  if (!description) return "No hotel description is available.";
+
+  return description.length > 160
+    ? `${description.slice(0, 160).trim()}...`
+    : description;
+};
+
+const getHotelAddress = (hotel) =>
+  hotel?.address || hotel?.street || "Address unavailable";
+
+function HotelImage({ hotel, className = "" }) {
+  const [failed, setFailed] = useState(false);
+  const image = getHotelImage(hotel);
+
+  return (
+    <img
+      src={failed ? FALLBACK_IMAGE : image}
+      alt={hotel?.name || "Hotel"}
+      className={className}
+      loading="lazy"
+      onError={() => {
+        if (!failed) setFailed(true);
+      }}
+    />
   );
 }
 
-function SkeletonCard() {
+function HotelSkeleton() {
   return (
-    <div className="min-w-[85%] sm:min-w-[45%] md:min-w-[30%] lg:min-w-[22%] bg-white rounded-xl shadow p-0 animate-pulse">
-      <div className="h-52 bg-gray-200 rounded-t-xl" />
-      <div className="p-4 space-y-2">
-        <div className="h-4 bg-gray-200 w-3/4 rounded"></div>
-        <div className="h-3 bg-gray-200 w-1/2 rounded"></div>
-        <div className="h-4 bg-gray-200 w-1/3 rounded"></div>
+    <div className="overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
+      <div className="h-56 bg-gray-200" />
+      <div className="space-y-3 p-4">
+        <div className="h-5 w-3/4 rounded bg-gray-200" />
+        <div className="h-3 w-1/2 rounded bg-gray-200" />
+        <div className="h-4 w-full rounded bg-gray-200" />
+        <div className="h-10 w-full rounded bg-gray-200" />
       </div>
     </div>
   );
 }
 
-// ---------- Main Component ----------
+function HotelCard({ hotel, onView, onBook }) {
+  return (
+    <motion.article
+      layout
+      whileHover={{ y: -4 }}
+      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow-xl"
+    >
+      <button
+        type="button"
+        onClick={() => onView(hotel)}
+        className="relative block w-full overflow-hidden text-left"
+      >
+        <HotelImage
+          hotel={hotel}
+          className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105 bg-gray-200"
+        />
+
+        <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-gray-800 shadow">
+          {getHotelCategory(hotel)}
+        </span>
+
+        <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100">
+          View hotel details
+        </span>
+      </button>
+
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="line-clamp-2 min-h-[3.5rem] text-lg font-bold leading-snug text-gray-900">
+          {hotel.name}
+        </h3>
+
+        <p className="mt-1 text-sm text-gray-500">
+          {getHotelLocation(hotel) || "Location unavailable"}
+        </p>
+
+        <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-gray-600">
+          {getHotelDescription(hotel.description)}
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onView(hotel)}
+            className="rounded-lg border border-indigo-600 px-3 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+          >
+            View Details
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onBook(hotel)}
+            className="rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            Book Now
+          </button>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
+
 export default function TrendingHotels() {
   const navigate = useNavigate();
-  const carouselRef = useRef(null);
-  const [hotels, setHotels] = useState(defaultHotels);
+  const requestRef = useRef(0);
+
+  const [destinations, setDestinations] = useState([]);
+  const [currentDestination, setCurrentDestination] = useState("");
+  const [hotels, setHotels] = useState([]);
+
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalHotels, setModalHotels] = useState([]); // full "view all" set
-  const [currentCityIndex, setCurrentCityIndex] = useState(() => {
-    const saved = localStorage.getItem("vt_preferred_city_index");
-    return saved ? Number(saved) : 0;
-  });
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [sortBy, setSortBy] = useState("popular"); // popular | price_asc | price_desc | rating
-  const [priceFilterMax, setPriceFilterMax] = useState(null); // null = no filter
-  const [amenityFilter, setAmenityFilter] = useState(""); // amenity string or empty
+  const [destinationLoading, setDestinationLoading] = useState(true);
+
+  const [error, setError] = useState("");
+  const [selectedHotel, setSelectedHotel] = useState(null);
+
+  const [searchInput, setSearchInput] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+
   const [page, setPage] = useState(1);
-  const [perPage] = useState(5); // view-all pagination size
-  const [fadeKey, setFadeKey] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalHotels, setTotalHotels] = useState(0);
 
-  // fetch hotels for a city (limit can be larger for view-all)
-  const fetchHotelsForCity = async (city, { limit = 20 } = {}) => {
-    setLoading(true);
-    try {
-      const today = new Date();
-      const checkIn = isoDate(today);
-      const checkOut = isoDate(new Date(today.getTime() + 3 * 86400000)); // +3 days
-      const params = new URLSearchParams({
-        cityCode: city.cityCode,
-        checkInDate: checkIn,
-        checkOutDate: checkOut,
-        adults: 1,
-        limit, // even if backend ignores, we'll slice
-      });
+  // ==========================================
+  // LOAD CACHED DESTINATIONS FROM MONGODB
+  // ==========================================
 
-      const url = `${API_URL}/api/hotels?${params}`;
-      const res = await fetch(url);
-      const data = await res.json();
-
-      // Normalize: many backends wrap results in data.data or return array directly
-      const raw = Array.isArray(data) ? data : data?.data || data?.results || [];
-      // Map to normalized hotel objects used in UI (preserve original as well)
-      const normalized = raw.map((h, idx) => {
-        // try common shapes used earlier; fallback to generic fields
-        const hotelObj = h?.hotel || {};
-        const name = hotelObj?.name || h?.name || h?.hotelName || "Hotel";
-        const cityName = hotelObj?.address?.cityName || (h?.location?.split ? h.location.split(",")[0] : "") || city.cityName;
-        const country = hotelObj?.address?.countryCode || (h?.location?.split ? (h.location.split(",")[1] || "").trim() : "");
-        const price = h?.offers?.[0]?.price?.total || h?.price || (h?.rate && h.rate.amount) || "N/A";
-        // common places images can appear: hotel.media[0].uri or hotel.image or h.image
-        const image = hotelObj?.media?.[0]?.uri || hotelObj?.image || h?.image || DEFAULT_IMG;
-        const rating = hotelObj?.rating || h?.rating || generateRating();
-        const amenities = hotelObj?.amenities || h?.amenities || genAmenities();
-
-        return {
-          __raw: h,
-          id: h?.id || hotelObj?.id || `${city.cityCode}-${idx}`,
-          name,
-          cityName,
-          country,
-          price,
-          image,
-          rating,
-          amenities,
-        };
-      });
-
-      // save for modal "view all"
-      setModalHotels(normalized);
-
-      // choose top N for the carousel
-      const top = normalized.slice(0, CAROUSEL_DISPLAY_COUNT);
-      setHotels(top.length ? top : defaultHotels.map((d) => ({
-        ...d,
-        rating: d.rating || generateRating(),
-        amenities: genAmenities(),
-        image: d.image || DEFAULT_IMG
-      })));
-
-      setFadeKey((k) => k + 1);
-    } catch (err) {
-      console.error("TrendingHotels fetch error:", err);
-      // fallback
-      setHotels(defaultHotels.map((d) => ({
-        ...d,
-        rating: d.rating || generateRating(),
-        amenities: genAmenities(),
-        image: d.image || DEFAULT_IMG
-      })));
-      setModalHotels([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // reverse geocode using maps.co (public) if geolocation is allowed
   useEffect(() => {
-    const detectLocation = async () => {
-      if (!navigator.geolocation) return;
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        try {
-          const { latitude, longitude } = pos.coords;
-          // maps.co reverse geocoding
-          const r = await fetch(`https://geocode.maps.co/reverse?lat=${latitude}&lon=${longitude}`);
-          if (!r.ok) return;
-          const json = await r.json();
-          const cityName = json?.address?.city || json?.address?.town || json?.address?.village || json?.address?.county;
-          if (!cityName) return;
-          // try to match to trendingCities by substring
-          const idx = trendingCities.findIndex((c) => cityName.toLowerCase().includes(c.cityName.toLowerCase()));
-          if (idx >= 0) {
-            setCurrentCityIndex(idx);
-            localStorage.setItem("vt_preferred_city_index", String(idx));
-          }
-        } catch (e) {
-          // ignore geolocation/reverse lookup failures silently
+    let cancelled = false;
+
+    const loadDestinations = async () => {
+      try {
+        setDestinationLoading(true);
+
+        // No countryCode means all cached Hotelbeds destinations.
+        const response = await fetch(
+          `${API_BASE}/api/hotels/destinations`
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Could not load destinations."
+          );
         }
-      }, (err) => {
-        // user denied or error -> ignore
-      }, { timeout: 5000 });
+
+        const available = (data.destinations || [])
+          .filter((destination) => destination.destinationCode)
+          .map((destination) => ({
+            code: destination.destinationCode,
+            city: destination.name || destination.destinationCode,
+            countryCode: destination.countryCode || "",
+            hotelCount: destination.hotelCount || 0
+          }))
+          .sort((a, b) => {
+            const cityComparison = a.city.localeCompare(b.city);
+            return cityComparison || a.countryCode.localeCompare(b.countryCode);
+          });
+
+        if (cancelled) return;
+
+        setDestinations(available);
+
+        // Empty destination means All Destinations.
+        setCurrentDestination("");
+
+      } catch (err) {
+        console.error("Hotel destinations error:", err);
+
+        if (!cancelled) {
+          setError(err.message || "Could not load destinations.");
+        }
+      } finally {
+        if (!cancelled) {
+          setDestinationLoading(false);
+        }
+      }
     };
-    detectLocation();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    loadDestinations();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // initial fetch & restore preferred
+  // ==========================================
+  // LOAD HOTELS
+  // ==========================================
+
   useEffect(() => {
-    const savedIndex = localStorage.getItem("vt_preferred_city_index");
-    if (savedIndex) setCurrentCityIndex(Number(savedIndex));
-    fetchHotelsForCity(trendingCities[currentCityIndex], { limit: 30 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const requestId = ++requestRef.current;
 
-  // auto-rotate cities
-  useEffect(() => {
-    if (!autoRotate) return;
-    const interval = setInterval(() => {
-      const next = (currentCityIndex + 1) % trendingCities.length;
-      setCurrentCityIndex(next);
-      localStorage.setItem("vt_preferred_city_index", String(next));
-      fetchHotelsForCity(trendingCities[next], { limit: 30 });
-    }, AUTO_ROTATE_MS);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCityIndex, autoRotate]);
+    const destination = destinations.find(
+      (item) => item.code === currentDestination
+    );
 
-  // carousel auto-scroll (horizontal)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const container = carouselRef.current;
-      if (!container) return;
-      const first = container.firstElementChild;
-      if (!first) return;
-      const cardWidth = first.offsetWidth + 16;
-      container.scrollBy({ left: cardWidth, behavior: "smooth" });
-    }, CAROUSEL_AUTOSCROLL_MS);
-    return () => clearInterval(interval);
-  }, [hotels]);
+    const loadHotels = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-  // ---------- Sorting & Filtering ----------
-  const filteredHotels = useMemo(() => {
-    let list = modalHotels.length ? modalHotels.slice() : hotels.slice();
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: String(PAGE_SIZE)
+        });
 
-    // price filter
-    if (priceFilterMax !== null && priceFilterMax !== "") {
-      list = list.filter((h) => {
-        const p = Number(h.price);
-        return isNaN(p) ? true : p <= Number(priceFilterMax);
-      });
-    }
+        // All Destinations: omit countryCode to search every cached country.
+        // Specific destination: apply its countryCode and destinationCode.
+        if (destination?.countryCode) {
+          params.set("countryCode", destination.countryCode);
+        }
 
-    // amenity filter
-    if (amenityFilter) {
-      list = list.filter((h) => (h.amenities || []).some(a => a.toLowerCase().includes(amenityFilter.toLowerCase())));
-    }
+        // Only filter when a specific destination is selected.
+        if (currentDestination) {
+          params.set("destinationCode", currentDestination);
+        }
 
-    // sort
-    if (sortBy === "price_asc") list.sort((a,b) => Number(a.price||0) - Number(b.price||0));
-    if (sortBy === "price_desc") list.sort((a,b) => Number(b.price||0) - Number(a.price||0));
-    if (sortBy === "rating") list.sort((a,b) => (b.rating||0) - (a.rating||0));
-    // "popular" fallback keep original order
+        if (searchTerm.trim()) {
+          params.set("search", searchTerm.trim());
+        }
 
-    return list;
-  }, [modalHotels, hotels, priceFilterMax, amenityFilter, sortBy]);
+        const response = await fetch(
+          `${API_BASE}/api/hotels/search?${params.toString()}`
+        );
 
-  // pagination for view-all modal
-  const totalPages = Math.max(1, Math.ceil(filteredHotels.length / perPage));
-  const currentPageItems = filteredHotels.slice((page-1)*perPage, page*perPage);
+        const data = await response.json();
 
-  // ---------- Handlers ----------
-  const handleManualCitySelect = (idx) => {
-    setAutoRotate(false);
-    setCurrentCityIndex(idx);
-    localStorage.setItem("vt_preferred_city_index", String(idx));
-    fetchHotelsForCity(trendingCities[idx], { limit: 30 });
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Hotel search failed.");
+        }
+
+        if (requestId !== requestRef.current) return;
+
+        setHotels(data.hotels || []);
+
+        const pagination = data.pagination || {};
+
+        setTotalHotels(pagination.total || 0);
+        setTotalPages(Math.max(1, pagination.totalPages || 1));
+
+      } catch (err) {
+        if (requestId !== requestRef.current) return;
+
+        console.error("Hotel catalogue error:", err);
+
+        setError(err.message || "Could not load hotels.");
+        setHotels([]);
+        setTotalHotels(0);
+        setTotalPages(1);
+
+      } finally {
+        if (requestId === requestRef.current) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadHotels();
+
+    return () => {
+      requestRef.current++;
+    };
+  }, [currentDestination, destinations, page, searchTerm]);
+
+  const currentCity = useMemo(
+    () => destinations.find(
+      (destination) => destination.code === currentDestination
+    ),
+    [destinations, currentDestination]
+  );
+
+  // ==========================================
+  // SEARCH AND FILTERS
+  // ==========================================
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    setPage(1);
+    setSearchTerm(searchInput.trim());
   };
 
-  const openViewAll = () => {
-    // modalHotels already set from last fetch; if empty try fetch again with more limit
-    if (!modalHotels.length) fetchHotelsForCity(trendingCities[currentCityIndex], { limit: 50 });
-    setModalOpen(true);
+  const clearSearch = () => {
+    setSearchInput("");
+    setSearchTerm("");
     setPage(1);
   };
 
-  const clearFilters = () => {
-    setPriceFilterMax(null);
-    setAmenityFilter("");
-    setSortBy("popular");
+  const selectDestination = (code) => {
+    setCurrentDestination(code);
+    setPage(1);
+    setSearchInput("");
+    setSearchTerm("");
   };
 
-  // ---------- Render ----------
+  // ==========================================
+  // BOOKING
+  // ==========================================
+
+  const handleBook = (hotel) => {
+    navigate(
+      `/booking?type=hotel&hotel=${encodeURIComponent(
+        hotel.name
+      )}&hotelCode=${encodeURIComponent(
+        hotel.providerCode
+      )}&destinationCode=${encodeURIComponent(
+        hotel.destinationCode || currentDestination
+      )}`
+    );
+  };
+
+  // ==========================================
+  // HOTEL DETAILS
+  // ==========================================
+
+  const handleViewDetails = async (hotel) => {
+    try {
+      setError("");
+
+      if (!hotel?.providerCode) {
+        throw new Error("Hotelbeds property code is missing.");
+      }
+
+      const params = new URLSearchParams({
+        destinationCode:
+          hotel.destinationCode || currentDestination,
+        countryCode:
+          hotel.countryCode || currentCity?.countryCode || "NG"
+      });
+
+      const response = await fetch(
+        `${API_BASE}/api/hotels/${encodeURIComponent(
+          hotel.providerCode
+        )}?${params.toString()}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success || !data.hotel) {
+        throw new Error(
+          data.message || "Could not load hotel details."
+        );
+      }
+
+      setSelectedHotel(data.hotel);
+
+    } catch (err) {
+      console.error("Hotel details error:", err);
+      setError(err.message || "Could not load hotel details.");
+    }
+  };
+
+  // ==========================================
+  // PAGE
+  // ==========================================
+
   return (
-    <section className="pt-6 pb-3 md:py-12 bg-gray-100 w-full">
-      <div className="container mx-auto px-4">
-        <h2 className="text-3xl font-bold mb-2 text-center">Explore Trending Hotels</h2>
+    <section className="min-h-screen w-full bg-slate-50 py-8 md:py-12">
+      <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
 
-        <motion.h3
-          key={fadeKey}
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-xl text-center text-indigo-600 mb-4 font-semibold"
-        >
-          Trending Hotels in {trendingCities[currentCityIndex].cityName}
-        </motion.h3>
+        <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-indigo-600">
+              ViewTrip curated stays
+            </p>
 
-        {/* controls: city select, auto-rotate toggle, view-all */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-between items-center mb-4">
-          <div className="flex gap-2 items-center">
-            <select
-              className="px-3 py-2 rounded border bg-white shadow-sm"
-              value={currentCityIndex}
-              onChange={(e) => handleManualCitySelect(Number(e.target.value))}
-            >
-              {trendingCities.map((c, i) => <option key={c.cityCode} value={i}>{c.cityName}</option>)}
-            </select>
+            <h1 className="text-3xl font-extrabold tracking-tight text-gray-950 sm:text-4xl">
+              Discover Luxury Hotels
+            </h1>
 
-            <button
-              className={`px-3 py-2 rounded ${autoRotate ? "bg-indigo-600 text-white" : "bg-white"} border`}
-              onClick={() => setAutoRotate(prev => !prev)}
-              title="Toggle auto-rotate cities"
-            >
-              {autoRotate ? "Auto Rotate: ON" : "Auto Rotate: OFF"}
-            </button>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
+              Explore our hotel collection and find a stay for your next journey.
+            </p>
           </div>
 
-          <div className="flex gap-2 items-center">
-            <button
-              onClick={openViewAll}
-              className="px-4 py-2 bg-indigo-600 text-white rounded shadow"
+          <div className="flex flex-col gap-3 sm:flex-row">
+
+            <select
+              value={currentDestination}
+              onChange={(event) => selectDestination(event.target.value)}
+              disabled={destinationLoading}
+              aria-label="Choose hotel destination"
+              className="min-w-48 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
             >
-              View All Hotels
-            </button>
+              <option value="">
+                {destinationLoading
+                  ? "Loading destinations..."
+                  : "All Destinations"}
+              </option>
+
+              {destinations.map((destination) => (
+                <option
+                  key={destination.code}
+                  value={destination.code}
+                >
+                  {destination.city}
+                </option>
+              ))}
+            </select>
+
+            <form
+              onSubmit={handleSearch}
+              className="flex min-w-0 rounded-xl border border-gray-200 bg-white p-1.5 shadow-sm focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 sm:min-w-[360px]"
+            >
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search hotel name..."
+                aria-label="Search hotel name"
+                className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+              />
+
+              <button
+                type="submit"
+                className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              >
+                Search
+              </button>
+            </form>
+
           </div>
         </div>
 
-        {/* carousel area */}
-        <div className="relative">
-          {loading ? (
-            <div className="flex gap-4 overflow-x-auto pb-4">
-              {Array.from({ length: CAROUSEL_DISPLAY_COUNT }).map((_,i) => <SkeletonCard key={i} />)}
-            </div>
-          ) : (
-            <motion.div
-              ref={carouselRef}
-              className="flex gap-4 overflow-x-auto scroll-smooth pb-4 snap-x snap-mandatory"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.8 }}
+        {/* CATALOGUE SUMMARY */}
+
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">
+              {currentCity
+                ? `Hotels in ${currentCity.city}, ${currentCity.countryCode}`
+                : "Hotels Across All Destinations"}
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+              {loading
+                ? "Loading hotel collection..."
+                : `${totalHotels.toLocaleString()} hotels available in this catalogue`}
+            </p>
+          </div>
+
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="text-sm font-semibold text-indigo-700 hover:text-indigo-900"
             >
-              {hotels.map((h, idx) => {
-                const name = h?.name || h?.hotel?.name || "Hotel";
-                const city = h?.cityName || h?.hotel?.address?.cityName || "City";
-                const country = h?.country || h?.hotel?.address?.countryCode || "";
-                const price = h?.price || "N/A";
-                const image = h?.image || DEFAULT_IMG;
-                const rating = h?.rating || generateRating();
-                const amenities = h?.amenities || genAmenities();
-
-                return (
-                  <motion.article
-                    key={h.id || idx}
-                    className="min-w-[85%] sm:min-w-[45%] md:min-w-[30%] lg:min-w-[22%] bg-white rounded-xl shadow overflow-hidden snap-center"
-                    whileHover={{ scale: 1.02 }}
-                  >
-                    <div className="relative group">
-                      <img src={image} alt={name} className="w-full h-52 object-cover" />
-                      <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
-                        <button
-                          onClick={() => setModalHotels([h]) || setModalOpen(true)}
-                          className="bg-white px-3 py-2 rounded shadow text-indigo-700"
-                        >
-                          View
-                        </button>
-                        <button
-                          onClick={() => navigate(`/booking?hotel=${encodeURIComponent(name)}`)}
-                          className="bg-indigo-600 text-white px-3 py-2 rounded shadow"
-                        >
-                          Book
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-4">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-semibold text-lg">{name}</h4>
-                        <div className="text-sm text-gray-500">{city}{country ? `, ${country}` : ""}</div>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between">
-                        <StarRating value={rating} />
-                        <div className="text-indigo-600 font-bold">{formatPrice(price)}/night</div>
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {amenities.slice(0,3).map((a, i) => (
-                          <span key={i} className="text-xs bg-gray-100 px-2 py-1 rounded">{a}</span>
-                        ))}
-                      </div>
-                    </div>
-                  </motion.article>
-                );
-              })}
-            </motion.div>
+              Clear search ×
+            </button>
           )}
         </div>
 
-        {/* <AdBanner /> */}
+        <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">
+          Hotel information is provided by Hotelbeds. Prices and room availability are shown only after a live availability search.
+        </div>
 
-        {/* ===== VIEW-ALL MODAL / PAGE ===== */}
+        {error && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* HOTEL GRID */}
+
+        {loading ? (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: PAGE_SIZE }).map((_, index) => (
+              <HotelSkeleton key={index} />
+            ))}
+          </div>
+        ) : hotels.length ? (
+          <motion.div
+            layout
+            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {hotels.map((hotel) => (
+              <HotelCard
+                key={hotel._id || hotel.providerCode}
+                hotel={hotel}
+                onView={handleViewDetails}
+                onBook={handleBook}
+              />
+            ))}
+          </motion.div>
+        ) : (
+          <div className="rounded-2xl border border-gray-100 bg-white px-6 py-16 text-center shadow-sm">
+            <h3 className="text-xl font-bold text-gray-900">
+              No hotels found
+            </h3>
+
+            <p className="mt-2 text-sm text-gray-500">
+              Try another hotel name or choose a different destination.
+            </p>
+
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="mt-5 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white"
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* PAGINATION */}
+
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-gray-200 pt-6 sm:flex-row">
+          <p className="text-sm text-gray-500">
+            {totalHotels
+              ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(
+                  page * PAGE_SIZE,
+                  totalHotels
+                )} of ${totalHotels}`
+              : "No results"}{" "}
+            · Page {page} of {totalPages}
+          </p>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((value) => value - 1)}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+
+            <button
+              type="button"
+              disabled={page >= totalPages || loading}
+              onClick={() => setPage((value) => value + 1)}
+              className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+
+        {/* HOTEL DETAILS MODAL */}
+
         <AnimatePresence>
-          {modalOpen && (
+          {selectedHotel && (
             <motion.div
-              className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center p-6 overflow-auto"
+              className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-6"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setModalOpen(false)}
+              onClick={() => setSelectedHotel(null)}
             >
               <motion.div
-                className="bg-white w-full max-w-5xl rounded-2xl p-6"
-                initial={{ scale: 0.95, y: -20 }}
+                className="my-auto w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl"
+                initial={{ scale: 0.96, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
-                exit={{ scale: 0.95, y: -20 }}
-                onClick={(e) => e.stopPropagation()}
+                exit={{ scale: 0.96, y: 20 }}
+                onClick={(event) => event.stopPropagation()}
               >
-                {/* header + filters */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-2xl font-bold">Hotels in {trendingCities[currentCityIndex].cityName}</h3>
-                    <p className="text-sm text-gray-500">{filteredHotels.length} results</p>
-                  </div>
+                {(() => {
+                  const galleryImages = getHotelGalleryImages(selectedHotel);
 
-                  <div className="flex gap-2 items-center">
-                    <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-2 border rounded">
-                      <option value="popular">Sort: Popular</option>
-                      <option value="price_asc">Price: Low → High</option>
-                      <option value="price_desc">Price: High → Low</option>
-                      <option value="rating">Rating</option>
-                    </select>
+                  const facilities = Array.isArray(selectedHotel.facilities)
+                    ? selectedHotel.facilities
+                    : [];
 
-                    <input
-                      type="number"
-                      placeholder="Max price"
-                      value={priceFilterMax ?? ""}
-                      onChange={(e) => setPriceFilterMax(e.target.value ? Number(e.target.value) : null)}
-                      className="px-3 py-2 border rounded w-28"
-                    />
+                  const rooms = Array.isArray(selectedHotel.rooms)
+                    ? selectedHotel.rooms
+                    : [];
 
-                    <select value={amenityFilter} onChange={(e) => setAmenityFilter(e.target.value)} className="px-3 py-2 border rounded">
-                      <option value="">All amenities</option>
-                      <option value="free wifi">Free WiFi</option>
-                      <option value="pool">Pool</option>
-                      <option value="breakfast">Breakfast</option>
-                      <option value="gym">Gym</option>
-                    </select>
+                  return (
+                    <>
+                      <div className="relative bg-slate-100">
+                        <HotelImage
+                          hotel={selectedHotel}
+                          className="h-64 w-full bg-gray-200 object-cover sm:h-[420px]"
+                        />
 
-                    <button onClick={clearFilters} className="px-3 py-2 border rounded">Clear</button>
-                  </div>
-                </div>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
 
-                {/* results grid */}
-                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {currentPageItems.length === 0 && <div className="col-span-full text-center py-8">No hotels found.</div>}
-                  {currentPageItems.map((h, idx) => (
-                    <div key={h.id || idx} className="flex gap-4 bg-white rounded shadow p-3">
-                      <img src={h.image} alt={h.name} className="w-28 h-20 object-cover rounded" />
-                      <div className="flex-1">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <h4 className="font-semibold">{h.name}</h4>
-                            <div className="text-sm text-gray-500">{h.cityName}{h.country ? `, ${h.country}` : ""}</div>
-                          </div>
-                          <div className="text-indigo-600 font-bold">{formatPrice(h.price)}</div>
-                        </div>
-                        <div className="mt-2 flex items-center justify-between">
-                          <StarRating value={h.rating} />
-                          <div className="flex gap-2">
-                            <button onClick={() => navigate(`/booking?hotel=${encodeURIComponent(h.name)}`)} className="bg-indigo-600 text-white px-3 py-1 rounded">Book</button>
-                            <button onClick={() => { setModalHotels([h]); setModalOpen(true); }} className="border px-3 py-1 rounded">Details</button>
-                          </div>
-                        </div>
-                        <div className="mt-2 flex gap-2 flex-wrap">
-                          {(h.amenities || []).map((a, i) => <span key={i} className="text-xs bg-gray-100 px-2 py-1 rounded">{a}</span>)}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedHotel(null)}
+                          aria-label="Close hotel details"
+                          className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white text-2xl text-gray-800 shadow-lg transition hover:bg-gray-100"
+                        >
+                          ×
+                        </button>
+
+                        <div className="absolute bottom-5 left-5 right-5 text-white">
+                          <span className="inline-block rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-indigo-700">
+                            {getHotelCategory(selectedHotel)}
+                          </span>
+
+                          <h2 className="mt-3 text-2xl font-extrabold sm:text-4xl">
+                            {selectedHotel.name}
+                          </h2>
+
+                          <p className="mt-2 text-sm text-white/90">
+                            {getHotelLocation(selectedHotel)}
+                          </p>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
 
-                {/* pagination */}
-                <div className="mt-6 flex items-center justify-between">
-                  <div className="text-sm text-gray-600">Showing page {page} of {totalPages}</div>
-                  <div className="flex gap-2">
-                    <button onClick={() => setPage(p => Math.max(1, p-1))} className="px-3 py-1 border rounded">Prev</button>
-                    <button onClick={() => setPage(p => Math.min(totalPages, p+1))} className="px-3 py-1 border rounded">Next</button>
-                    <button onClick={() => { setPage(1); setModalOpen(false); }} className="px-3 py-1 bg-indigo-600 text-white rounded">Close</button>
-                  </div>
-                </div>
+                      {galleryImages.length > 1 && (
+                        <div className="grid grid-cols-3 gap-2 bg-white p-3 sm:grid-cols-4 sm:p-4">
+                          {galleryImages.slice(1, 5).map((image, index) => (
+                            <img
+                              key={`${image}-${index}`}
+                              src={image}
+                              alt={`${selectedHotel.name} hotel view ${index + 2}`}
+                              loading="lazy"
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+                              }}
+                              className="h-24 w-full rounded-lg bg-gray-100 object-cover sm:h-32"
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="p-5 sm:p-8">
+                        <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
+
+                          <div>
+                            <div>
+                              <h3 className="text-xl font-bold text-gray-900">
+                                About this hotel
+                              </h3>
+
+                              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600">
+                                {selectedHotel.description ||
+                                  "No hotel description is available."}
+                              </p>
+                            </div>
+
+                            <div className="mt-8">
+                              <h3 className="text-xl font-bold text-gray-900">
+                                Location and address
+                              </h3>
+
+                              <p className="mt-3 text-sm leading-6 text-gray-600">
+                                {getHotelAddress(selectedHotel)}
+                                {selectedHotel.city
+                                  ? `, ${selectedHotel.city}`
+                                  : ""}
+                              </p>
+
+                              {selectedHotel.coordinates?.latitude != null &&
+                                selectedHotel.coordinates?.longitude != null && (
+                                  <a
+                                    href={`https://www.google.com/maps?q=${selectedHotel.coordinates.latitude},${selectedHotel.coordinates.longitude}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="mt-3 inline-flex text-sm font-semibold text-indigo-700 hover:underline"
+                                  >
+                                    View location on Google Maps
+                                  </a>
+                                )}
+                            </div>
+
+                            <div className="mt-8">
+                              <h3 className="text-xl font-bold text-gray-900">
+                                Hotel facilities
+                              </h3>
+
+                              {facilities.length > 0 ? (
+                                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  {facilities.slice(0, 24).map((facility, index) => (
+                                    <div
+                                      key={`${facility?.facilityCode || "facility"}-${index}`}
+                                      className="flex items-start gap-2 rounded-lg border border-gray-100 bg-slate-50 p-3 text-sm text-gray-700"
+                                    >
+                                      <span className="font-bold text-indigo-600">
+                                        ✓
+                                      </span>
+
+                                      <span>{getFacilityLabel(facility)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="mt-3 text-sm text-gray-500">
+                                  Facility information is not available in the cached hotel record.
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="mt-8">
+                              <h3 className="text-xl font-bold text-gray-900">
+                                Room information
+                              </h3>
+
+                              {rooms.length > 0 ? (
+                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  {rooms.map((room, index) => (
+                                    <div
+                                      key={`${room.roomCode || room.roomType || "room"}-${index}`}
+                                      className="rounded-xl border border-gray-200 p-4"
+                                    >
+                                      <p className="font-semibold text-gray-900">
+                                        {room.roomName ||
+                                          room.name ||
+                                          room.roomCode ||
+                                          room.roomType ||
+                                          `Room ${index + 1}`}
+                                      </p>
+
+                                      {room.roomCode && (
+                                        <p className="mt-1 text-xs text-gray-500">
+                                          Room code: {room.roomCode}
+                                        </p>
+                                      )}
+
+                                      <p className="mt-2 text-sm text-gray-600">
+                                        Maximum guests: {room.maxPax || "Not specified"}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="mt-3 text-sm text-gray-500">
+                                  Room information is not available in the cached hotel record.
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <aside className="h-fit rounded-2xl border border-gray-200 bg-slate-50 p-5">
+                            <h3 className="text-lg font-bold text-gray-900">
+                              Plan your stay
+                            </h3>
+
+                            <p className="mt-2 text-sm leading-6 text-gray-600">
+                              Check available rooms, travel dates and live rates through our booking page.
+                            </p>
+
+                            <div className="mt-5 space-y-3 text-sm text-gray-600">
+                              <div className="flex justify-between gap-3">
+                                <span>Destination</span>
+
+                                <strong className="text-right text-gray-900">
+                                  {selectedHotel.city ||
+                                    selectedHotel.destinationCode ||
+                                    "Not specified"}
+                                </strong>
+                              </div>
+
+                              <div className="flex justify-between gap-3">
+                                <span>Hotel category</span>
+
+                                <strong className="text-right text-gray-900">
+                                  {getHotelCategory(selectedHotel)}
+                                </strong>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleBook(selectedHotel)}
+                              className="mt-6 w-full rounded-xl bg-indigo-600 px-5 py-3.5 font-bold text-white shadow-sm transition hover:bg-indigo-700"
+                            >
+                              Check Availability & Book
+                            </button>
+
+                            <p className="mt-3 text-center text-xs leading-5 text-gray-500">
+                              Room availability and prices are checked on the booking page. A booking request is not a confirmed reservation.
+                            </p>
+                          </aside>
+
+                        </div>
+
+                        <p className="mt-8 border-t border-gray-100 pt-4 text-xs text-gray-400">
+                          Hotelbeds property code: {selectedHotel.providerCode}
+                        </p>
+                      </div>
+                    </>
+                  );
+                })()}
               </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
+
       </div>
     </section>
   );

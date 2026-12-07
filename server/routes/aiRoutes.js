@@ -1,3 +1,4 @@
+
 import express from "express";
 import { generateTravelResponse } from "../services/aiService.js";
 import { recommendDestinations } from "../services/destinationService.js";
@@ -9,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { searchTravelportFlights } from "../services/travelportService.js";
+import { searchLiveHotelAvailability } from "../services/hotelbedsSearchService.js";
 
 const router = express.Router();
 
@@ -23,6 +25,10 @@ const airportFilePath = path.resolve(
 const airportDirectory = JSON.parse(
   fs.readFileSync(airportFilePath, "utf8")
 );
+
+// ==========================================
+// AIRPORT HELPERS
+// ==========================================
 
 function normalizeAirportName(value) {
   return String(value || "")
@@ -59,7 +65,11 @@ function resolveAirport(value) {
   }
 
   if (byAirport.length > 1) {
-    return { success: false, reason: "ambiguous", airports: byAirport };
+    return {
+      success: false,
+      reason: "ambiguous",
+      airports: byAirport,
+    };
   }
 
   // Exact city name
@@ -73,43 +83,64 @@ function resolveAirport(value) {
   }
 
   if (byCity.length > 1) {
-    return { success: false, reason: "ambiguous", airports: byCity };
+    return {
+      success: false,
+      reason: "ambiguous",
+      airports: byCity,
+    };
   }
 
   return { success: false, reason: "not_found" };
 }
 
+// ==========================================
+// AI CHAT
+// ==========================================
+
 router.post("/chat", async (req, res) => {
   try {
     const { message, history = [] } = req.body;
-    // Identify logged-in customer, if available
-let customerProfile = null;
 
-try {
-  const token = req.cookies?.customerToken;
+    // ==========================================
+    // CUSTOMER RECOGNITION
+    // ==========================================
 
-  if (token) {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    let customerProfile = null;
 
-    if (decoded.role === "customer" && decoded.customerId) {
-      const customer = await Customer.findById(
-        decoded.customerId
-      ).select("name email phone");
+    try {
+      const token = req.cookies?.customerToken;
 
-      if (customer) {
-        customerProfile = {
-          name: customer.name,
-          email: customer.email,
-          phone: customer.phone,
-        };
+      if (token) {
+        const decoded = jwt.verify(
+          token,
+          process.env.JWT_SECRET
+        );
+
+        if (
+          decoded.role === "customer" &&
+          decoded.customerId
+        ) {
+          const customer = await Customer.findById(
+            decoded.customerId
+          ).select("name email phone");
+
+          if (customer) {
+            customerProfile = {
+              name: customer.name,
+              email: customer.email,
+              phone: customer.phone,
+            };
+          }
+        }
       }
+    } catch (error) {
+      console.log("AI customer recognition unavailable.");
     }
-  }
-} catch (error) {
-  console.log("AI customer recognition unavailable.");
-}
 
-    // Validate message
+    // ==========================================
+    // VALIDATE MESSAGE
+    // ==========================================
+
     if (
       typeof message !== "string" ||
       !message.trim() ||
@@ -121,15 +152,17 @@ try {
       });
     }
 
-    // Validate conversation history
+    // ==========================================
+    // VALIDATE CONVERSATION HISTORY
+    // ==========================================
+
     if (!Array.isArray(history) || history.length > 8) {
       return res.status(400).json({
         success: false,
         error: "Invalid conversation history.",
       });
-    } 
-    // Keep history in one consistent format.
-    // aiService.js will convert assistant to Gemini's model role.
+    }
+
     const cleanHistory = history
       .filter(
         (item) =>
@@ -144,14 +177,22 @@ try {
         content: item.content.trim().slice(0, 2000),
       }));
 
-    // Retrieve actual published tour packages from MongoDB
+    // ==========================================
+    // LIVE TOUR PACKAGES FROM MONGODB
+    // ==========================================
+
     const liveTourPackages = await Destination.find({})
       .sort({ createdAt: -1 })
       .limit(30)
-      .select("title location duration price description createdAt")
+      .select(
+        "title location duration price description createdAt"
+      )
       .lean();
 
-    // Retrieve published visa information from MongoDB
+    // ==========================================
+    // LIVE VISA INFORMATION FROM MONGODB
+    // ==========================================
+
     const liveVisaInformation = await VisaCountry.find({
       isPublished: true,
     })
@@ -160,8 +201,12 @@ try {
       .select(
         "country nationality visaStatus visaType permittedStay visaFee processingTime requirements notes sourceUrl lastVerifiedAt"
       )
-     .lean();  
-    // Extract travel budget
+      .lean();
+
+    // ==========================================
+    // EXTRACT TRAVEL BUDGET
+    // ==========================================
+
     const budgetMatch = message.match(
       /(?:₦|NGN|N)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:naira|NGN)/i
     );
@@ -172,7 +217,10 @@ try {
         )
       : null;
 
-    // Extract trip duration and travellers
+    // ==========================================
+    // EXTRACT TRIP DURATION AND TRAVELLERS
+    // ==========================================
+
     const daysMatch = message.match(/(\d+)\s*[- ]?days?/i);
 
     const peopleMatch = message.match(
@@ -180,9 +228,14 @@ try {
     );
 
     const days = daysMatch ? Number(daysMatch[1]) : 5;
-    const travellers = peopleMatch ? Number(peopleMatch[1]) : 1;
+    const travellers = peopleMatch
+      ? Number(peopleMatch[1])
+      : 1;
 
-    // Extract interests
+    // ==========================================
+    // EXTRACT INTERESTS
+    // ==========================================
+
     const interestWords = [
       "beach",
       "romantic",
@@ -198,7 +251,10 @@ try {
       message.toLowerCase().includes(word)
     );
 
-    // Generate illustrative destination recommendations
+    // ==========================================
+    // DESTINATION RECOMMENDATIONS
+    // ==========================================
+
     const recommendations = budget
       ? recommendDestinations({
           budget,
@@ -208,63 +264,68 @@ try {
         })
       : [];
 
-    // Actual information supplied to Gemini
+    // ==========================================
+    // WEBSITE DATA FOR GEMINI
+    // ==========================================
+
     const websiteData = {
-
       airports: airportDirectory.map((airport) => ({
-  city: airport.city,
-  airport: airport.airport,
-  iata: airport.iata,
-  country: airport.country,
-})),
+        city: airport.city,
+        airport: airport.airport,
+        iata: airport.iata,
+        country: airport.country,
+      })),
 
-  company: "Viewtrip Travels",
+      company: "Viewtrip Travels",
 
-  customerProfile: customerProfile
-    ? {
-        loggedIn: true,
-        ...customerProfile,
-      }
-    : {
-        loggedIn: false,
+      customerProfile: customerProfile
+        ? {
+            loggedIn: true,
+            ...customerProfile,
+          }
+        : {
+            loggedIn: false,
+          },
+
+      supportEmail: "support@viewtriptravels.com",
+
+      services: {
+        flights: {
+          available: true,
+          description:
+            "Customers can search for real flights using ViewTrip's Travelport GDS integration.",
+        },
+
+        hotels: {
+          available: true,
+          provider: "Hotelbeds",
+          description:
+            "Customers can search live hotel availability and rates through ViewTrip's direct Hotelbeds integration.",
+        },
+
+        tours: {
+          available: true,
+          description:
+            "ViewTrip displays published tour packages retrieved from its database.",
+        },
+
+        visa: {
+          available: true,
+          websiteSectionAvailable: true,
+          description:
+            "ViewTrip provides visa information retrieved from its database.",
+        },
       },
 
-  supportEmail: "support@viewtriptravels.com",
+      liveTourPackages,
+      liveVisaInformation,
+      illustrativeRecommendations: recommendations,
+    };
 
-  services: {
-    flights: {
-      available: true,
-      description:
-        "Customers can search for real flights using ViewTrip's Travelport GDS integration.",
-    },
+    // ==========================================
+    // BOOKING CALLBACK
+    // ==========================================
 
-    hotels: {
-      available: true,
-      description:
-        "Customers can search for hotels by destination, check-in date, check-out date and number of guests.",
-    },
-
-    tours: {
-      available: true,
-      description:
-        "ViewTrip displays published tour packages retrieved from its database.",
-    },
-
-    visa: {
-      available: true,
-      websiteSectionAvailable: true,
-      description:
-        "ViewTrip provides visa information retrieved from its database.",
-    },
-  },
-
-  liveTourPackages,
-  liveVisaInformation,
-  illustrativeRecommendations: recommendations,
-};
-
-    // Booking creation is not connected yet.
-    // Never report a booking as successful when it has not been saved.
     const saveBookingCallback = async () => {
       throw new Error(
         "Booking creation is not yet connected to the Viewtrip booking database."
@@ -272,9 +333,14 @@ try {
     };
 
     console.log("ViewTrip AI request received.");
+
     console.log(
       `MongoDB tour packages supplied to AI: ${liveTourPackages.length}`
     );
+
+    // ==========================================
+    // GEMINI RESPONSE
+    // ==========================================
 
     const aiResult = await generateTravelResponse({
       message: message.trim(),
@@ -284,78 +350,196 @@ try {
     });
 
     // ==========================================
-// REAL FLIGHT SEARCH THROUGH TRAVELPORT
-// ==========================================
+    // REAL HOTEL SEARCH THROUGH HOTELBEDS
+    // ==========================================
 
-if (aiResult.flightSearchRequest) {
-  const flightRequest = aiResult.flightSearchRequest;
+    if (aiResult.hotelSearchRequest) {
+      const hotelRequest = aiResult.hotelSearchRequest;
 
-  const originResult = resolveAirport(flightRequest.origin);
-  const destinationResult = resolveAirport(flightRequest.destination);
+      console.log("Gemini requested a live Hotelbeds search.");
 
-  // Handle unknown or ambiguous departure airport
-  if (!originResult.success) {
-    const answer =
-      originResult.reason === "ambiguous"
-        ? `Which departure airport do you mean? ${originResult.airports
-            .map((airport) => `${airport.airport} (${airport.iata})`)
-            .join(", ")}.`
-        : `I couldn't match "${flightRequest.origin}" to an airport in our directory. Please provide the airport name or three-letter airport code.`;
+      console.log("Hotel search destination:", hotelRequest.destination);
+      console.log("Hotel search country:", hotelRequest.countryCode);
+      console.log("Hotel check-in:", hotelRequest.checkIn);
+      console.log("Hotel check-out:", hotelRequest.checkOut);
 
-    return res.status(200).json({
-      success: true,
-      answer,
-      recommendations,
-      flightResults: null,
-    });
-  }
+      try {
+        const hotelResult = await searchLiveHotelAvailability({
+          destination: hotelRequest.destination,
+          countryCode: hotelRequest.countryCode,
+          checkIn: hotelRequest.checkIn,
+          checkOut: hotelRequest.checkOut,
+          adults: Number(hotelRequest.adults) || 1,
+          rooms: Number(hotelRequest.rooms) || 1,
+        });
 
-  // Handle unknown or ambiguous destination airport
-  if (!destinationResult.success) {
-    const answer =
-      destinationResult.reason === "ambiguous"
-        ? `Which destination airport do you prefer? ${destinationResult.airports
-            .map((airport) => `${airport.airport} (${airport.iata})`)
-            .join(", ")}.`
-        : `I couldn't match "${flightRequest.destination}" to an airport in our directory. Please provide the airport name or three-letter airport code.`;
+        let answer;
 
-    return res.status(200).json({
-      success: true,
-      answer,
-      recommendations,
-      flightResults: null,
-    });
-  }
+        if (hotelResult.ambiguous) {
+          answer =
+            `I found multiple destinations matching ${hotelRequest.destination}. ` +
+            "Please specify which destination you mean: " +
+            hotelResult.matches
+              .map((item) => item.name)
+              .join(", ") +
+            ".";
+        } else if (!hotelResult.destinationFound) {
+          answer =
+            `I couldn't match ${hotelRequest.destination} to a Hotelbeds destination in ${hotelRequest.countryCode}. Please check the destination and country.`;
+        } else {
+          answer =
+            `I've completed the Hotelbeds availability search for ${hotelResult.destination.name}. Check the hotel results below for the available options and rates.`;
+        }
 
-  const flightResult = await searchTravelportFlights({
+        return res.status(200).json({
+          success: true,
+          answer,
+          recommendations,
+          hotelResults: hotelResult,
+          disclaimer:
+            "Hotel search results are live availability information from Hotelbeds, not confirmed reservations. Availability and prices must be confirmed before booking.",
+        });
+      } catch (hotelError) {
+        console.error(
+          "ViewTrip Hotelbeds AI search failed:",
+          hotelError.response?.status,
+          hotelError.response?.data || hotelError.message
+        );
+
+        const providerStatus = Number(
+          hotelError.response?.status ||
+          hotelError.status ||
+          0
+        );
+
+        const quotaExceeded =
+          providerStatus === 403 &&
+          /quota|limit|exceeded/i.test(
+            JSON.stringify(
+              hotelError.response?.data || hotelError.message
+            )
+          );
+
+        const answer = quotaExceeded
+          ? "Live hotel search is temporarily unavailable because the Hotelbeds API usage quota has been exhausted. Please try again when the provider quota resets."
+          : "I couldn't complete the live hotel search through Hotelbeds right now. Please try again later.";
+
+        return res.status(200).json({
+          success: true,
+          answer,
+          recommendations,
+          hotelResults: null,
+          hotelSearchUnavailable: true,
+        });
+      }
+    }
+
+    // ==========================================
+    // REAL FLIGHT SEARCH THROUGH TRAVELPORT
+    // ==========================================
+
+    if (aiResult.flightSearchRequest) {
+      const flightRequest = aiResult.flightSearchRequest;
+
+      const originResult = resolveAirport(
+        flightRequest.origin
+      );
+
+      const destinationResult = resolveAirport(
+        flightRequest.destination
+      );
+
+      // Handle unknown or ambiguous departure airport
+      if (!originResult.success) {
+        const answer =
+          originResult.reason === "ambiguous"
+            ? `Which departure airport do you mean? ${originResult.airports
+                .map(
+                  (airport) =>
+                    `${airport.airport} (${airport.iata})`
+                )
+                .join(", ")}.`
+            : `I couldn't match "${flightRequest.origin}" to an airport in our directory. Please provide the airport name or three-letter airport code.`;
+
+        return res.status(200).json({
+          success: true,
+          answer,
+          recommendations,
+          flightResults: null,
+        });
+      }
+
+      // Handle unknown or ambiguous destination airport
+      if (!destinationResult.success) {
+        const answer =
+          destinationResult.reason === "ambiguous"
+            ? `Which destination airport do you prefer? ${destinationResult.airports
+                .map(
+                  (airport) =>
+                    `${airport.airport} (${airport.iata})`
+                )
+                .join(", ")}.`
+            : `I couldn't match "${flightRequest.destination}" to an airport in our directory. Please provide the airport name or three-letter airport code.`;
+
+        return res.status(200).json({
+          success: true,
+          answer,
+          recommendations,
+          flightResults: null,
+        });
+      }
+
+      const flightResult = await searchTravelportFlights({
+        origin: originResult.airport.iata,
+        destination: destinationResult.airport.iata,
+        date: flightRequest.date,
+        returnDate: flightRequest.returnDate || undefined,
+        adults: Number(flightRequest.adults) || 1,
+        children: Number(flightRequest.children) || 0,
+        infants: Number(flightRequest.infants) || 0,
+        travelClass: flightRequest.travelClass || "Economy",
+      });
+
+      const routeName =
+        `${originResult.airport.city} (${originResult.airport.iata}) to ` +
+        `${destinationResult.airport.city} (${destinationResult.airport.iata})`;
+
+      const answer =
+        flightResult.totalOffers > 0
+          ? `I found ${flightResult.totalOffers} flight option(s) for ${routeName} on ${flightRequest.date}. The prices and flight details below are from our Travelport search. Select an option to continue.`
+          : `Travelport returned no available flight offers for ${routeName} on ${flightRequest.date}. Try another date or route.`;
+
+      const adults = Number(flightRequest.adults) || 1;
+const children = Number(flightRequest.children) || 0;
+const infants = Number(flightRequest.infants) || 0;
+
+return res.status(200).json({
+  success: true,
+  answer,
+  recommendations,
+  flightResults: flightResult,
+
+  flightSearch: {
     origin: originResult.airport.iata,
     destination: destinationResult.airport.iata,
     date: flightRequest.date,
-    returnDate: flightRequest.returnDate || undefined,
-    adults: Number(flightRequest.adults) || 1,
-    children: Number(flightRequest.children) || 0,
-    infants: Number(flightRequest.infants) || 0,
+    returnDate: flightRequest.returnDate || null,
+    adults,
+    children,
+    infants,
+    passengerCount: adults + children + infants,
     travelClass: flightRequest.travelClass || "Economy",
-  });
+    tripType: flightRequest.returnDate ? "roundtrip" : "oneway",
+  },
 
-  const routeName =
-    `${originResult.airport.city} (${originResult.airport.iata}) to ` +
-    `${destinationResult.airport.city} (${destinationResult.airport.iata})`;
+  disclaimer:
+    "Flight search results are not bookings. Prices and availability must be confirmed by repricing the selected flight.",
+});
+    }
 
-  const answer =
-    flightResult.totalOffers > 0
-      ? `I found ${flightResult.totalOffers} flight option(s) for ${routeName} on ${flightRequest.date}. The prices and flight details below are from our Travelport search. Select an option to continue.`
-      : `Travelport returned no available flight offers for ${routeName} on ${flightRequest.date}. Try another date or route.`;
-
-  return res.status(200).json({
-    success: true,
-    answer,
-    recommendations,
-    flightResults: flightResult,
-    disclaimer:
-      "Flight search results are not bookings. Prices and availability must be confirmed by repricing the selected flight.",
-  });
-}
+    // ==========================================
+    // NORMAL GEMINI RESPONSE
+    // ==========================================
 
     return res.status(200).json({
       success: true,
@@ -372,6 +556,7 @@ if (aiResult.flightSearchRequest) {
     const timedOut = /timed out/i.test(error.message || "");
 
     let statusCode = 500;
+
     let userMessage =
       "Sorry, ViewTrip AI could not process your request. Please try again.";
 
@@ -379,7 +564,10 @@ if (aiResult.flightSearchRequest) {
       statusCode = 429;
       userMessage =
         "ViewTrip AI is receiving too many requests. Please try again shortly.";
-    } else if (errorStatus === 503 || errorStatus === 502) {
+    } else if (
+      errorStatus === 503 ||
+      errorStatus === 502
+    ) {
       statusCode = 503;
       userMessage =
         "ViewTrip AI is temporarily unavailable. Please try again shortly.";
