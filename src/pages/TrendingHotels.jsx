@@ -286,8 +286,12 @@ export default function TrendingHotels() {
           params.set("destinationCode", currentDestination);
         }
 
-        if (searchTerm.trim()) {
-          params.set("search", searchTerm.trim());
+        if (searchTerm.startsWith("__NO_CITY_MATCH__")) {
+          setHotels([]);
+          setTotalHotels(0);
+          setTotalPages(1);
+          setLoading(false);
+          return;
         }
 
         const response = await fetch(
@@ -341,43 +345,59 @@ export default function TrendingHotels() {
   );
 
   // ==========================================
-  // SEARCH AND FILTERS
-  // ==========================================
+// CITY SEARCH AND FILTERS
+// ==========================================
 
-  const handleSearch = (event) => {
-    event.preventDefault();
-    setPage(1);
-    setSearchTerm(searchInput.trim());
-  };
+const handleSearch = (event) => {
+  event.preventDefault();
 
-  const clearSearch = () => {
-    setSearchInput("");
+  const query = searchInput.trim().toLowerCase();
+
+  if (!query) {
+    setCurrentDestination("");
     setSearchTerm("");
     setPage(1);
-  };
+    return;
+  }
 
-  const selectDestination = (code) => {
-    setCurrentDestination(code);
-    setPage(1);
-    setSearchInput("");
+  const matchingDestination = destinations.find((destination) =>
+    destination.city.toLowerCase().includes(query)
+  );
+
+  if (matchingDestination) {
+    setCurrentDestination(matchingDestination.code);
     setSearchTerm("");
-  };
+    setSearchInput(matchingDestination.city);
+    setPage(1);
+    return;
+  }
 
-  // ==========================================
-  // BOOKING
-  // ==========================================
+  // No matching city: show an empty result rather than
+  // accidentally searching hotel names.
+  setCurrentDestination("");
+  setSearchTerm(`__NO_CITY_MATCH__${query}`);
+  setPage(1);
+};
 
-  const handleBook = (hotel) => {
-    navigate(
-      `/booking?type=hotel&hotel=${encodeURIComponent(
-        hotel.name
-      )}&hotelCode=${encodeURIComponent(
-        hotel.providerCode
-      )}&destinationCode=${encodeURIComponent(
-        hotel.destinationCode || currentDestination
-      )}`
-    );
-  };
+const clearSearch = () => {
+  setSearchInput("");
+  setSearchTerm("");
+  setCurrentDestination("");
+  setPage(1);
+};
+
+const selectDestination = (code) => {
+  setCurrentDestination(code);
+
+  const destination = destinations.find(
+    (item) => item.code === code
+  );
+
+  setSearchInput(destination?.city || "");
+  setSearchTerm("");
+  setPage(1);
+};
+
 
   // ==========================================
   // HOTEL DETAILS
@@ -476,8 +496,8 @@ export default function TrendingHotels() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search hotel name..."
-                aria-label="Search hotel name"
+                placeholder="Search by city (e.g. Lagos, Dubai, London)..."
+                aria-label="Search hotel city"
                 className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
               />
 
@@ -509,7 +529,7 @@ export default function TrendingHotels() {
             </p>
           </div>
 
-          {searchTerm && (
+          {(searchInput || currentDestination) && (
             <button
               type="button"
               onClick={clearSearch}
@@ -562,7 +582,7 @@ export default function TrendingHotels() {
               Try another hotel name or choose a different destination.
             </p>
 
-            {searchTerm && (
+            {(searchInput || currentDestination) && (
               <button
                 type="button"
                 onClick={clearSearch}

@@ -99,7 +99,11 @@ function resolveAirport(value) {
 
 router.post("/chat", async (req, res) => {
   try {
-    const { message, history = [] } = req.body;
+    const {
+      message,
+      history = [],
+      travelContext = null
+    } = req.body;
 
     // ==========================================
     // CUSTOMER RECOGNITION
@@ -342,12 +346,58 @@ router.post("/chat", async (req, res) => {
     // GEMINI RESPONSE
     // ==========================================
 
+    // Validate and limit structured travel context from the frontend.
+const safeTravelContext = {
+  flight: null,
+  hotel: null
+};
+
+if (travelContext && typeof travelContext === "object") {
+  const flight = travelContext.flight;
+  const hotel = travelContext.hotel;
+
+  if (
+    flight &&
+    typeof flight === "object" &&
+    flight.results &&
+    typeof flight.results === "object"
+  ) {
+    safeTravelContext.flight = {
+      search: flight.search || null,
+      results: {
+        ...flight.results,
+        offers: Array.isArray(flight.results.offers)
+          ? flight.results.offers.slice(0, 20)
+          : []
+      }
+    };
+  }
+
+  if (
+    hotel &&
+    typeof hotel === "object" &&
+    hotel.results &&
+    typeof hotel.results === "object"
+  ) {
+    safeTravelContext.hotel = {
+      search: hotel.search || null,
+      results: {
+        ...hotel.results,
+        hotels: Array.isArray(hotel.results.hotels)
+          ? hotel.results.hotels.slice(0, 10)
+          : []
+      }
+    };
+  }
+}
+
     const aiResult = await generateTravelResponse({
-      message: message.trim(),
-      history: cleanHistory,
-      websiteData,
-      saveBookingCallback,
-    });
+  message,
+  history: cleanHistory,
+  websiteData,
+  travelContext: safeTravelContext,
+  saveBookingCallback
+});
 
     // ==========================================
     // REAL HOTEL SEARCH THROUGH HOTELBEDS

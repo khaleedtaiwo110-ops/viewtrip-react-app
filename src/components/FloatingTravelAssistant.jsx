@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import FlightCardList from "./FlightCardList";
 import {
   Sparkles,
   Send,
@@ -248,6 +249,7 @@ export default function FloatingTravelAssistant() {
     setIsOpen(true);
   };
 
+  
   // Send message to backend
   const sendMessage = async (customMessage = null) => {
     const message = (customMessage || input).trim();
@@ -274,12 +276,14 @@ export default function FloatingTravelAssistant() {
     setLoading(true);
 
     const controller = new AbortController();
+
     const timeout = setTimeout(
       () => controller.abort(),
       60000
     );
 
     try {
+      // Keep ordinary conversation history separate from search data.
       const history = messages
         .filter(
           (item) =>
@@ -288,7 +292,46 @@ export default function FloatingTravelAssistant() {
             typeof item.content === "string" &&
             item.content.trim()
         )
-        .slice(-8);
+        .slice(-8)
+        .map((item) => ({
+          role: item.role,
+          content: item.content
+        }));
+
+      // Recover the latest flight and hotel results from this conversation.
+      const latestFlightMessage = [...messages]
+        .reverse()
+        .find(
+          (item) =>
+            item.role === "assistant" &&
+            item.flightResults &&
+            item.flightSearch
+        );
+
+      const latestHotelMessage = [...messages]
+        .reverse()
+        .find(
+          (item) =>
+            item.role === "assistant" &&
+            item.hotelResults
+        );
+
+      // Structured travel context for follow-up questions.
+      const travelContext = {
+        flight: latestFlightMessage
+          ? {
+              search: latestFlightMessage.flightSearch,
+              results: latestFlightMessage.flightResults
+            }
+          : null,
+
+        hotel: latestHotelMessage
+          ? {
+              search: latestHotelMessage.hotelSearch || null,
+              results: latestHotelMessage.hotelResults
+            }
+          : null
+      };
 
       const response = await fetch("/api/ai/chat", {
         method: "POST",
@@ -298,7 +341,9 @@ export default function FloatingTravelAssistant() {
         signal: controller.signal,
         body: JSON.stringify({
           message,
-          history
+          history,
+          sessionId: currentSessionId,
+          travelContext
         })
       });
 
@@ -306,7 +351,8 @@ export default function FloatingTravelAssistant() {
 
       console.log("ViewTrip AI API response:", data);
       console.log("Flight results received:", data.flightResults);
-      console.log("Flight offers:", data.flightResults?.offers);
+      console.log("Hotel results received:", data.hotelResults);
+      console.log("Travel context sent:", travelContext);
 
       if (!response.ok) {
         throw new Error(
@@ -321,13 +367,18 @@ export default function FloatingTravelAssistant() {
         throw new Error("The AI returned an empty response.");
       }
 
-      // Save assistant response AND flight results
+      // Save the assistant response and any new search results.
       updateSessionMessages(currentSessionId, [
         ...updatedMessages,
         {
           role: "assistant",
           content: replyContent,
-          flightResults: data.flightResults || null
+
+          flightResults: data.flightResults || null,
+          flightSearch: data.flightSearch || null,
+
+          hotelResults: data.hotelResults || null,
+          hotelSearch: data.hotelSearch || null
         }
       ]);
 
@@ -347,11 +398,13 @@ export default function FloatingTravelAssistant() {
           content: errorMessage
         }
       ]);
+
     } finally {
       clearTimeout(timeout);
       setLoading(false);
     }
   };
+
 
   return (
     <>
@@ -625,57 +678,59 @@ export default function FloatingTravelAssistant() {
                               </div>
 
                               {/* TRAVELPORT FLIGHT RESULTS */}
-                              {msg.flightResults && (
-                                <div className="mt-5 space-y-4">
-                                  <div className="flex items-center justify-between gap-3">
-                                    <h3 className="font-bold text-lg text-[#10243e]">
-                                      Available Flights
-                                    </h3>
+{msg.flightResults && (
+  <div className="mt-5 space-y-4">
 
-                                    <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full shrink-0">
-                                      {msg.flightResults.totalOffers ??
-                                        msg.flightResults.offers?.length ??
-                                        0}{" "}
-                                      options
-                                    </span>
-                                  </div>
+    <div className="flex items-center justify-between gap-3">
+      <h3 className="font-bold text-lg text-[#10243e]">
+        Available Flights
+      </h3>
 
-                                  {Array.isArray(
-                                    msg.flightResults.offers
-                                  ) &&
-                                    msg.flightResults.offers.map(
-                                      (offer, offerIndex) => (
-                                        <div
-                                          key={offer.id || offerIndex}
-                                          className="border border-gray-200 rounded-xl p-4 bg-white"
-                                        >
-                                          <h4 className="font-bold text-gray-800 mb-2">
-                                            Flight option {offerIndex + 1}
-                                          </h4>
+      <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full shrink-0">
+        {msg.flightResults.totalOffers ??
+          msg.flightResults.offers?.length ??
+          0}{" "}
+        options
+      </span>
+    </div>
 
-                                          <pre className="text-xs text-gray-600 whitespace-pre-wrap break-words overflow-x-auto">
-                                            {JSON.stringify(
-                                              offer,
-                                              null,
-                                              2
-                                            )}
-                                          </pre>
-                                        </div>
-                                      )
-                                    )}
+    {Array.isArray(msg.flightResults.offers) &&
+    msg.flightResults.offers.length > 0 ? (
 
-                                  {(!Array.isArray(
-                                    msg.flightResults.offers
-                                  ) ||
-                                    msg.flightResults.offers.length === 0) && (
-                                    <p className="text-sm text-gray-500">
-                                      No individual flight offers were included
-                                      in this response. Please check the API
-                                      response.
-                                    </p>
-                                  )}
-                                </div>
-                              )}
+      msg.flightSearch ? (
+
+        <FlightCardList
+          flightList={msg.flightResults.offers}
+          adults={msg.flightSearch.adults}
+          passengerCount={msg.flightSearch.passengerCount}
+          travelClass={msg.flightSearch.travelClass}
+          origin={msg.flightSearch.origin}
+          destination={msg.flightSearch.destination}
+          date={msg.flightSearch.date}
+          returnDate={msg.flightSearch.returnDate}
+          tripType={msg.flightSearch.tripType}
+        />
+
+      ) : (
+
+        <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">
+          Flight offers were returned, but the search details
+          were missing. Please repeat the search before
+          selecting a flight.
+        </p>
+
+      )
+
+    ) : (
+
+      <p className="text-sm text-gray-500 bg-gray-50 rounded-xl p-4">
+        No individual flight offers were included in this response.
+      </p>
+
+    )}
+
+  </div>
+)}
                             </>
                           ) : (
                             <div className="whitespace-pre-wrap">
