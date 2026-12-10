@@ -8,25 +8,28 @@ const API_BASE = `${API_URL}`.replace(/\/+$/, "");
 const PAGE_SIZE = 20;
 const FALLBACK_IMAGE = "/images/hotel4.webp";
 
+// ==========================================
+// HOTEL IMAGE HELPERS
+// ==========================================
+
+const getHotelImageUrl = (path) => {
+  if (!path) return FALLBACK_IMAGE;
+
+  if (/^https?:\/\//i.test(path)) return path;
+
+  return `https://photos.hotelbeds.com/giata/${String(path).replace(/^\/+/, "")}`;
+};
+
 const getHotelImage = (hotel) => {
   const images = Array.isArray(hotel?.images) ? hotel.images : [];
+
   const sorted = [...images].sort(
     (a, b) => (a.visualOrder ?? 999) - (b.visualOrder ?? 999)
   );
 
   const image = sorted.find((item) => item?.path)?.path;
 
-  if (!image) return FALLBACK_IMAGE;
-  if (/^https?:\/\//i.test(image)) return image;
-
-  return `https://photos.hotelbeds.com/giata/${image.replace(/^\/+/, "")}`;
-};
-
-const getHotelImageUrl = (path) => {
-  if (!path) return FALLBACK_IMAGE;
-  if (/^https?:\/\//i.test(path)) return path;
-
-  return `https://photos.hotelbeds.com/giata/${String(path).replace(/^\/+/, "")}`;
+  return getHotelImageUrl(image);
 };
 
 const getHotelGalleryImages = (hotel) => {
@@ -43,6 +46,10 @@ const getHotelGalleryImages = (hotel) => {
     )
   ].slice(0, 8);
 };
+
+// ==========================================
+// HOTEL DATA HELPERS
+// ==========================================
 
 const getFacilityLabel = (facility) => {
   if (typeof facility === "string") return facility;
@@ -67,7 +74,9 @@ const getHotelCategory = (hotel) =>
   hotel?.starCategory || hotel?.categoryCode || "Category unavailable";
 
 const getHotelDescription = (description) => {
-  if (!description) return "No hotel description is available.";
+  if (typeof description !== "string" || !description.trim()) {
+    return "No hotel description is available.";
+  }
 
   return description.length > 160
     ? `${description.slice(0, 160).trim()}...`
@@ -77,9 +86,18 @@ const getHotelDescription = (description) => {
 const getHotelAddress = (hotel) =>
   hotel?.address || hotel?.street || "Address unavailable";
 
+// ==========================================
+// HOTEL IMAGE COMPONENT
+// ==========================================
+
 function HotelImage({ hotel, className = "" }) {
   const [failed, setFailed] = useState(false);
+
   const image = getHotelImage(hotel);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [image]);
 
   return (
     <img
@@ -94,10 +112,15 @@ function HotelImage({ hotel, className = "" }) {
   );
 }
 
+// ==========================================
+// HOTEL LOADING SKELETON
+// ==========================================
+
 function HotelSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-sm animate-pulse">
       <div className="h-56 bg-gray-200" />
+
       <div className="space-y-3 p-4">
         <div className="h-5 w-3/4 rounded bg-gray-200" />
         <div className="h-3 w-1/2 rounded bg-gray-200" />
@@ -107,6 +130,10 @@ function HotelSkeleton() {
     </div>
   );
 }
+
+// ==========================================
+// HOTEL CARD
+// ==========================================
 
 function HotelCard({ hotel, onView, onBook }) {
   return (
@@ -122,7 +149,7 @@ function HotelCard({ hotel, onView, onBook }) {
       >
         <HotelImage
           hotel={hotel}
-          className="h-56 w-full object-cover transition-transform duration-500 group-hover:scale-105 bg-gray-200"
+          className="h-56 w-full bg-gray-200 object-cover transition-transform duration-500 group-hover:scale-105"
         />
 
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-gray-800 shadow">
@@ -136,7 +163,7 @@ function HotelCard({ hotel, onView, onBook }) {
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="line-clamp-2 min-h-[3.5rem] text-lg font-bold leading-snug text-gray-900">
-          {hotel.name}
+          {hotel.name || "Unnamed Hotel"}
         </h3>
 
         <p className="mt-1 text-sm text-gray-500">
@@ -169,18 +196,25 @@ function HotelCard({ hotel, onView, onBook }) {
   );
 }
 
+// ==========================================
+// MAIN TRENDING HOTELS PAGE
+// ==========================================
+
 export default function TrendingHotels() {
   const navigate = useNavigate();
+
   const requestRef = useRef(0);
 
   const [destinations, setDestinations] = useState([]);
   const [currentDestination, setCurrentDestination] = useState("");
+
   const [hotels, setHotels] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [destinationLoading, setDestinationLoading] = useState(true);
 
   const [error, setError] = useState("");
+
   const [selectedHotel, setSelectedHotel] = useState(null);
 
   const [searchInput, setSearchInput] = useState("");
@@ -189,6 +223,18 @@ export default function TrendingHotels() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalHotels, setTotalHotels] = useState(0);
+
+  // ==========================================
+  // CURRENT DESTINATION
+  // ==========================================
+
+  const currentCity = useMemo(
+    () =>
+      destinations.find(
+        (destination) => destination.code === currentDestination
+      ),
+    [destinations, currentDestination]
+  );
 
   // ==========================================
   // LOAD CACHED DESTINATIONS FROM MONGODB
@@ -201,7 +247,6 @@ export default function TrendingHotels() {
       try {
         setDestinationLoading(true);
 
-        // No countryCode means all cached Hotelbeds destinations.
         const response = await fetch(
           `${API_BASE}/api/hotels/destinations`
         );
@@ -224,14 +269,16 @@ export default function TrendingHotels() {
           }))
           .sort((a, b) => {
             const cityComparison = a.city.localeCompare(b.city);
-            return cityComparison || a.countryCode.localeCompare(b.countryCode);
+
+            return (
+              cityComparison ||
+              a.countryCode.localeCompare(b.countryCode)
+            );
           });
 
         if (cancelled) return;
 
         setDestinations(available);
-
-        // Empty destination means All Destinations.
         setCurrentDestination("");
 
       } catch (err) {
@@ -240,6 +287,7 @@ export default function TrendingHotels() {
         if (!cancelled) {
           setError(err.message || "Could not load destinations.");
         }
+
       } finally {
         if (!cancelled) {
           setDestinationLoading(false);
@@ -270,29 +318,33 @@ export default function TrendingHotels() {
         setLoading(true);
         setError("");
 
+        // Handle a city search with no matching destination.
+        if (searchTerm.startsWith("__NO_CITY_MATCH__")) {
+          if (requestId !== requestRef.current) return;
+
+          setHotels([]);
+          setTotalHotels(0);
+          setTotalPages(1);
+
+          return;
+        }
+
         const params = new URLSearchParams({
           page: String(page),
           limit: String(PAGE_SIZE)
         });
 
-        // All Destinations: omit countryCode to search every cached country.
-        // Specific destination: apply its countryCode and destinationCode.
+        // Specific destination filtering.
         if (destination?.countryCode) {
           params.set("countryCode", destination.countryCode);
         }
 
-        // Only filter when a specific destination is selected.
         if (currentDestination) {
           params.set("destinationCode", currentDestination);
         }
 
-        if (searchTerm.startsWith("__NO_CITY_MATCH__")) {
-          setHotels([]);
-          setTotalHotels(0);
-          setTotalPages(1);
-          setLoading(false);
-          return;
-        }
+        // All destinations:
+        // Do not pass destinationCode or countryCode.
 
         const response = await fetch(
           `${API_BASE}/api/hotels/search?${params.toString()}`
@@ -301,9 +353,12 @@ export default function TrendingHotels() {
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-          throw new Error(data.message || "Hotel search failed.");
+          throw new Error(
+            data.message || "Hotel search failed."
+          );
         }
 
+        // Prevent outdated requests from updating the page.
         if (requestId !== requestRef.current) return;
 
         setHotels(data.hotels || []);
@@ -311,7 +366,10 @@ export default function TrendingHotels() {
         const pagination = data.pagination || {};
 
         setTotalHotels(pagination.total || 0);
-        setTotalPages(Math.max(1, pagination.totalPages || 1));
+
+        setTotalPages(
+          Math.max(1, pagination.totalPages || 1)
+        );
 
       } catch (err) {
         if (requestId !== requestRef.current) return;
@@ -319,6 +377,7 @@ export default function TrendingHotels() {
         console.error("Hotel catalogue error:", err);
 
         setError(err.message || "Could not load hotels.");
+
         setHotels([]);
         setTotalHotels(0);
         setTotalPages(1);
@@ -335,69 +394,96 @@ export default function TrendingHotels() {
     return () => {
       requestRef.current++;
     };
-  }, [currentDestination, destinations, page, searchTerm]);
-
-  const currentCity = useMemo(
-    () => destinations.find(
-      (destination) => destination.code === currentDestination
-    ),
-    [destinations, currentDestination]
-  );
+  }, [
+    currentDestination,
+    destinations,
+    page,
+    searchTerm
+  ]);
 
   // ==========================================
-// CITY SEARCH AND FILTERS
-// ==========================================
+  // HOTEL BOOKING NAVIGATION
+  // ==========================================
 
-const handleSearch = (event) => {
-  event.preventDefault();
+  const handleBook = (hotel) => {
+    if (!hotel) {
+      setError("Hotel information is missing.");
+      return;
+    }
 
-  const query = searchInput.trim().toLowerCase();
+    if (!hotel.providerCode) {
+      setError("Hotelbeds property code is missing.");
+      return;
+    }
 
-  if (!query) {
+    const params = new URLSearchParams({
+      type: "hotel",
+      hotel: hotel.name || "Selected Hotel",
+      hotelCode: String(hotel.providerCode),
+      destinationCode: String(
+        hotel.destinationCode || currentDestination || ""
+      )
+    });
+
+    // Existing HotelBooking page reads these query parameters.
+    navigate(`/booking?${params.toString()}`);
+  };
+
+  // ==========================================
+  // CITY SEARCH AND FILTERS
+  // ==========================================
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+
+    const query = searchInput.trim().toLowerCase();
+
+    if (!query) {
+      setCurrentDestination("");
+      setSearchTerm("");
+      setPage(1);
+      return;
+    }
+
+    const matchingDestination = destinations.find(
+      (destination) =>
+        destination.city.toLowerCase().includes(query) ||
+        destination.code.toLowerCase() === query
+    );
+
+    if (matchingDestination) {
+      setCurrentDestination(matchingDestination.code);
+      setSearchTerm("");
+      setSearchInput(matchingDestination.city);
+      setPage(1);
+      return;
+    }
+
+    // Do not accidentally search hotel names.
     setCurrentDestination("");
+    setSearchTerm(`__NO_CITY_MATCH__${query}`);
+    setPage(1);
+  };
+
+  const clearSearch = () => {
+    setSearchInput("");
+    setSearchTerm("");
+    setCurrentDestination("");
+    setPage(1);
+    setError("");
+  };
+
+  const selectDestination = (code) => {
+    setCurrentDestination(code);
+
+    const destination = destinations.find(
+      (item) => item.code === code
+    );
+
+    setSearchInput(destination?.city || "");
     setSearchTerm("");
     setPage(1);
-    return;
-  }
-
-  const matchingDestination = destinations.find((destination) =>
-    destination.city.toLowerCase().includes(query)
-  );
-
-  if (matchingDestination) {
-    setCurrentDestination(matchingDestination.code);
-    setSearchTerm("");
-    setSearchInput(matchingDestination.city);
-    setPage(1);
-    return;
-  }
-
-  // No matching city: show an empty result rather than
-  // accidentally searching hotel names.
-  setCurrentDestination("");
-  setSearchTerm(`__NO_CITY_MATCH__${query}`);
-  setPage(1);
-};
-
-const clearSearch = () => {
-  setSearchInput("");
-  setSearchTerm("");
-  setCurrentDestination("");
-  setPage(1);
-};
-
-const selectDestination = (code) => {
-  setCurrentDestination(code);
-
-  const destination = destinations.find(
-    (item) => item.code === code
-  );
-
-  setSearchInput(destination?.city || "");
-  setSearchTerm("");
-  setPage(1);
-};
-
+  };
 
   // ==========================================
   // HOTEL DETAILS
@@ -408,7 +494,9 @@ const selectDestination = (code) => {
       setError("");
 
       if (!hotel?.providerCode) {
-        throw new Error("Hotelbeds property code is missing.");
+        throw new Error(
+          "Hotelbeds property code is missing."
+        );
       }
 
       const params = new URLSearchParams({
@@ -436,7 +524,10 @@ const selectDestination = (code) => {
 
     } catch (err) {
       console.error("Hotel details error:", err);
-      setError(err.message || "Could not load hotel details.");
+
+      setError(
+        err.message || "Could not load hotel details."
+      );
     }
   };
 
@@ -448,7 +539,10 @@ const selectDestination = (code) => {
     <section className="min-h-screen w-full bg-slate-50 py-8 md:py-12">
       <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
 
+        {/* PAGE HEADER */}
+
         <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+
           <div>
             <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-indigo-600">
               ViewTrip curated stays
@@ -463,11 +557,15 @@ const selectDestination = (code) => {
             </p>
           </div>
 
+          {/* SEARCH AND DESTINATION FILTER */}
+
           <div className="flex flex-col gap-3 sm:flex-row">
 
             <select
               value={currentDestination}
-              onChange={(event) => selectDestination(event.target.value)}
+              onChange={(event) =>
+                selectDestination(event.target.value)
+              }
               disabled={destinationLoading}
               aria-label="Choose hotel destination"
               className="min-w-48 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
@@ -484,6 +582,9 @@ const selectDestination = (code) => {
                   value={destination.code}
                 >
                   {destination.city}
+                  {destination.countryCode
+                    ? ` (${destination.countryCode})`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -495,8 +596,10 @@ const selectDestination = (code) => {
               <input
                 type="search"
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search by city (e.g. Lagos, Dubai, London)..."
+                onChange={(event) =>
+                  setSearchInput(event.target.value)
+                }
+                placeholder="Search city (Lagos, Dubai, London)..."
                 aria-label="Search hotel city"
                 className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
               />
@@ -515,6 +618,7 @@ const selectDestination = (code) => {
         {/* CATALOGUE SUMMARY */}
 
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+
           <div>
             <h2 className="text-xl font-bold text-gray-900">
               {currentCity
@@ -538,27 +642,46 @@ const selectDestination = (code) => {
               Clear search ×
             </button>
           )}
+
         </div>
+
+        {/* HOTELBEDS INFORMATION */}
 
         <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">
           Hotel information is provided by Hotelbeds. Prices and room availability are shown only after a live availability search.
         </div>
 
+        {/* ERROR MESSAGE */}
+
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
+          <div className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <p>{error}</p>
+
+            <button
+              type="button"
+              onClick={() => setError("")}
+              className="font-bold"
+              aria-label="Dismiss error"
+            >
+              ×
+            </button>
           </div>
         )}
 
         {/* HOTEL GRID */}
 
         {loading ? (
+
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: PAGE_SIZE }).map((_, index) => (
-              <HotelSkeleton key={index} />
-            ))}
+            {Array.from({ length: PAGE_SIZE }).map(
+              (_, index) => (
+                <HotelSkeleton key={index} />
+              )
+            )}
           </div>
-        ) : hotels.length ? (
+
+        ) : hotels.length > 0 ? (
+
           <motion.div
             layout
             className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
@@ -572,14 +695,17 @@ const selectDestination = (code) => {
               />
             ))}
           </motion.div>
+
         ) : (
+
           <div className="rounded-2xl border border-gray-100 bg-white px-6 py-16 text-center shadow-sm">
+
             <h3 className="text-xl font-bold text-gray-900">
               No hotels found
             </h3>
 
             <p className="mt-2 text-sm text-gray-500">
-              Try another hotel name or choose a different destination.
+              No matching destination was found. Try another city or choose a different destination.
             </p>
 
             {(searchInput || currentDestination) && (
@@ -591,12 +717,14 @@ const selectDestination = (code) => {
                 Clear search
               </button>
             )}
+
           </div>
         )}
 
         {/* PAGINATION */}
 
         <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-gray-200 pt-6 sm:flex-row">
+
           <p className="text-sm text-gray-500">
             {totalHotels
               ? `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(
@@ -608,10 +736,13 @@ const selectDestination = (code) => {
           </p>
 
           <div className="flex gap-2">
+
             <button
               type="button"
               disabled={page <= 1 || loading}
-              onClick={() => setPage((value) => value - 1)}
+              onClick={() =>
+                setPage((value) => Math.max(1, value - 1))
+              }
               className="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
@@ -620,11 +751,16 @@ const selectDestination = (code) => {
             <button
               type="button"
               disabled={page >= totalPages || loading}
-              onClick={() => setPage((value) => value + 1)}
+              onClick={() =>
+                setPage((value) =>
+                  Math.min(totalPages, value + 1)
+                )
+              }
               className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>
+
           </div>
         </div>
 
@@ -632,6 +768,7 @@ const selectDestination = (code) => {
 
         <AnimatePresence>
           {selectedHotel && (
+
             <motion.div
               className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/75 p-3 sm:p-6"
               initial={{ opacity: 0 }}
@@ -639,6 +776,7 @@ const selectDestination = (code) => {
               exit={{ opacity: 0 }}
               onClick={() => setSelectedHotel(null)}
             >
+
               <motion.div
                 className="my-auto w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-2xl"
                 initial={{ scale: 0.96, y: 20 }}
@@ -646,20 +784,30 @@ const selectDestination = (code) => {
                 exit={{ scale: 0.96, y: 20 }}
                 onClick={(event) => event.stopPropagation()}
               >
-                {(() => {
-                  const galleryImages = getHotelGalleryImages(selectedHotel);
 
-                  const facilities = Array.isArray(selectedHotel.facilities)
+                {(() => {
+                  const galleryImages =
+                    getHotelGalleryImages(selectedHotel);
+
+                  const facilities = Array.isArray(
+                    selectedHotel.facilities
+                  )
                     ? selectedHotel.facilities
                     : [];
 
-                  const rooms = Array.isArray(selectedHotel.rooms)
+                  const rooms = Array.isArray(
+                    selectedHotel.rooms
+                  )
                     ? selectedHotel.rooms
                     : [];
 
                   return (
                     <>
+
+                      {/* MAIN HOTEL IMAGE */}
+
                       <div className="relative bg-slate-100">
+
                         <HotelImage
                           hotel={selectedHotel}
                           className="h-64 w-full bg-gray-200 object-cover sm:h-[420px]"
@@ -677,6 +825,7 @@ const selectDestination = (code) => {
                         </button>
 
                         <div className="absolute bottom-5 left-5 right-5 text-white">
+
                           <span className="inline-block rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-indigo-700">
                             {getHotelCategory(selectedHotel)}
                           </span>
@@ -688,30 +837,47 @@ const selectDestination = (code) => {
                           <p className="mt-2 text-sm text-white/90">
                             {getHotelLocation(selectedHotel)}
                           </p>
+
                         </div>
                       </div>
 
+                      {/* HOTEL GALLERY */}
+
                       {galleryImages.length > 1 && (
+
                         <div className="grid grid-cols-3 gap-2 bg-white p-3 sm:grid-cols-4 sm:p-4">
-                          {galleryImages.slice(1, 5).map((image, index) => (
-                            <img
-                              key={`${image}-${index}`}
-                              src={image}
-                              alt={`${selectedHotel.name} hotel view ${index + 2}`}
-                              loading="lazy"
-                              onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                              }}
-                              className="h-24 w-full rounded-lg bg-gray-100 object-cover sm:h-32"
-                            />
-                          ))}
+
+                          {galleryImages.slice(1, 5).map(
+                            (image, index) => (
+
+                              <img
+                                key={`${image}-${index}`}
+                                src={image}
+                                alt={`${selectedHotel.name} hotel view ${index + 2}`}
+                                loading="lazy"
+                                onError={(event) => {
+                                  event.currentTarget.style.display =
+                                    "none";
+                                }}
+                                className="h-24 w-full rounded-lg bg-gray-100 object-cover sm:h-32"
+                              />
+
+                            )
+                          )}
+
                         </div>
                       )}
 
+                      {/* HOTEL DETAILS */}
+
                       <div className="p-5 sm:p-8">
+
                         <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
 
                           <div>
+
+                            {/* ABOUT */}
+
                             <div>
                               <h3 className="text-xl font-bold text-gray-900">
                                 About this hotel
@@ -723,13 +889,17 @@ const selectDestination = (code) => {
                               </p>
                             </div>
 
+                            {/* LOCATION */}
+
                             <div className="mt-8">
+
                               <h3 className="text-xl font-bold text-gray-900">
                                 Location and address
                               </h3>
 
                               <p className="mt-3 text-sm leading-6 text-gray-600">
                                 {getHotelAddress(selectedHotel)}
+
                                 {selectedHotel.city
                                   ? `, ${selectedHotel.city}`
                                   : ""}
@@ -737,6 +907,7 @@ const selectDestination = (code) => {
 
                               {selectedHotel.coordinates?.latitude != null &&
                                 selectedHotel.coordinates?.longitude != null && (
+
                                   <a
                                     href={`https://www.google.com/maps?q=${selectedHotel.coordinates.latitude},${selectedHotel.coordinates.longitude}`}
                                     target="_blank"
@@ -745,48 +916,75 @@ const selectDestination = (code) => {
                                   >
                                     View location on Google Maps
                                   </a>
+
                                 )}
+
                             </div>
 
+                            {/* FACILITIES */}
+
                             <div className="mt-8">
+
                               <h3 className="text-xl font-bold text-gray-900">
                                 Hotel facilities
                               </h3>
 
                               {facilities.length > 0 ? (
-                                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                  {facilities.slice(0, 24).map((facility, index) => (
-                                    <div
-                                      key={`${facility?.facilityCode || "facility"}-${index}`}
-                                      className="flex items-start gap-2 rounded-lg border border-gray-100 bg-slate-50 p-3 text-sm text-gray-700"
-                                    >
-                                      <span className="font-bold text-indigo-600">
-                                        ✓
-                                      </span>
 
-                                      <span>{getFacilityLabel(facility)}</span>
-                                    </div>
-                                  ))}
+                                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+
+                                  {facilities.slice(0, 24).map(
+                                    (facility, index) => (
+
+                                      <div
+                                        key={`${facility?.facilityCode || "facility"}-${index}`}
+                                        className="flex items-start gap-2 rounded-lg border border-gray-100 bg-slate-50 p-3 text-sm text-gray-700"
+                                      >
+
+                                        <span className="font-bold text-indigo-600">
+                                          ✓
+                                        </span>
+
+                                        <span>
+                                          {getFacilityLabel(facility)}
+                                        </span>
+
+                                      </div>
+
+                                    )
+                                  )}
+
                                 </div>
+
                               ) : (
+
                                 <p className="mt-3 text-sm text-gray-500">
                                   Facility information is not available in the cached hotel record.
                                 </p>
+
                               )}
+
                             </div>
 
+                            {/* ROOM INFORMATION */}
+
                             <div className="mt-8">
+
                               <h3 className="text-xl font-bold text-gray-900">
                                 Room information
                               </h3>
 
                               {rooms.length > 0 ? (
+
                                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+
                                   {rooms.map((room, index) => (
+
                                     <div
                                       key={`${room.roomCode || room.roomType || "room"}-${index}`}
                                       className="rounded-xl border border-gray-200 p-4"
                                     >
+
                                       <p className="font-semibold text-gray-900">
                                         {room.roomName ||
                                           room.name ||
@@ -796,26 +994,39 @@ const selectDestination = (code) => {
                                       </p>
 
                                       {room.roomCode && (
+
                                         <p className="mt-1 text-xs text-gray-500">
                                           Room code: {room.roomCode}
                                         </p>
+
                                       )}
 
                                       <p className="mt-2 text-sm text-gray-600">
                                         Maximum guests: {room.maxPax || "Not specified"}
                                       </p>
+
                                     </div>
+
                                   ))}
+
                                 </div>
+
                               ) : (
+
                                 <p className="mt-3 text-sm text-gray-500">
                                   Room information is not available in the cached hotel record.
                                 </p>
+
                               )}
+
                             </div>
+
                           </div>
 
+                          {/* BOOKING SIDEBAR */}
+
                           <aside className="h-fit rounded-2xl border border-gray-200 bg-slate-50 p-5">
+
                             <h3 className="text-lg font-bold text-gray-900">
                               Plan your stay
                             </h3>
@@ -825,7 +1036,9 @@ const selectDestination = (code) => {
                             </p>
 
                             <div className="mt-5 space-y-3 text-sm text-gray-600">
+
                               <div className="flex justify-between gap-3">
+
                                 <span>Destination</span>
 
                                 <strong className="text-right text-gray-900">
@@ -833,15 +1046,19 @@ const selectDestination = (code) => {
                                     selectedHotel.destinationCode ||
                                     "Not specified"}
                                 </strong>
+
                               </div>
 
                               <div className="flex justify-between gap-3">
+
                                 <span>Hotel category</span>
 
                                 <strong className="text-right text-gray-900">
                                   {getHotelCategory(selectedHotel)}
                                 </strong>
+
                               </div>
+
                             </div>
 
                             <button
@@ -855,19 +1072,27 @@ const selectDestination = (code) => {
                             <p className="mt-3 text-center text-xs leading-5 text-gray-500">
                               Room availability and prices are checked on the booking page. A booking request is not a confirmed reservation.
                             </p>
+
                           </aside>
 
                         </div>
 
+                        {/* HOTELBEDS CODE */}
+
                         <p className="mt-8 border-t border-gray-100 pt-4 text-xs text-gray-400">
                           Hotelbeds property code: {selectedHotel.providerCode}
                         </p>
+
                       </div>
+
                     </>
                   );
                 })()}
+
               </motion.div>
+
             </motion.div>
+
           )}
         </AnimatePresence>
 
