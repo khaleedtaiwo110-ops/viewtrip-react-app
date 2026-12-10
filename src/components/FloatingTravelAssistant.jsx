@@ -1,9 +1,9 @@
-
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import FlightCardList from "./FlightCardList";
+import API_URL from "../config/api";
 import {
   Sparkles,
   Send,
@@ -17,7 +17,10 @@ import {
   MapPin,
   Compass,
   Luggage,
-  ArrowUpRight
+  ArrowUpRight,
+  Headset,
+  ArrowLeft,
+  MessageCircle
 } from "lucide-react";
 
 const STORAGE_KEY = "viewtrip_ai_chat_sessions";
@@ -88,6 +91,14 @@ export default function FloatingTravelAssistant() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [supportMode, setSupportMode] = useState(false);
+  const [supportConversation, setSupportConversation] = useState(null);
+  const [supportMessages, setSupportMessages] = useState([]);
+  const [supportInput, setSupportInput] = useState("");
+  const [supportLoading, setSupportLoading] = useState(false);
+  const [supportError, setSupportError] = useState("");
+  const [supportNotice, setSupportNotice] = useState("");
+
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
   const dragRef = useRef(null);
@@ -140,6 +151,17 @@ export default function FloatingTravelAssistant() {
     };
   }, [isOpen]);
 
+  // Poll for new human support replies while support conversation is open
+  useEffect(() => {
+    if (!supportMode || !supportConversation?._id) return;
+
+    const interval = setInterval(() => {
+      refreshSupportConversation();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [supportMode, supportConversation?._id]);
+
   const handleNewChat = () => {
     const newSession = createNewSession();
 
@@ -191,6 +213,112 @@ export default function FloatingTravelAssistant() {
         };
       })
     );
+  };
+
+  const startHumanSupport = async () => {
+    setSupportLoading(true);
+    setSupportError("");
+    setSupportNotice("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/support/conversations`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            message: "I'd like to speak with a ViewTrip support agent."
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        setSupportNotice(
+          "Please log in to your ViewTrip account to use in-app human support."
+        );
+        setSupportMode(true);
+        return;
+      }
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to start support chat.");
+      }
+
+      setSupportConversation(data.conversation);
+      setSupportMessages(data.conversation.messages || []);
+      setSupportMode(true);
+    } catch (error) {
+      setSupportError(error.message || "Unable to connect to support.");
+      setSupportMode(true);
+    } finally {
+      setSupportLoading(false);
+    }
+  };
+
+  const refreshSupportConversation = async () => {
+    if (!supportConversation?._id) return;
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/support/conversations/${supportConversation._id}`,
+        {
+          credentials: "include"
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        setSupportConversation(data.conversation);
+        setSupportMessages(data.conversation.messages || []);
+      }
+    } catch (error) {
+      console.error("Support refresh error:", error);
+    }
+  };
+
+  const sendSupportMessage = async (event) => {
+    event.preventDefault();
+
+    const message = supportInput.trim();
+
+    if (!message || !supportConversation?._id || supportLoading) return;
+
+    setSupportLoading(true);
+    setSupportError("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/support/conversations/${supportConversation._id}/messages`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ message })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to send your message.");
+      }
+
+      setSupportConversation(data.conversation);
+      setSupportMessages(data.conversation.messages || []);
+      setSupportInput("");
+    } catch (error) {
+      setSupportError(error.message || "Message could not be sent.");
+    } finally {
+      setSupportLoading(false);
+    }
   };
 
   // Floating button dragging
@@ -249,7 +377,6 @@ export default function FloatingTravelAssistant() {
     setIsOpen(true);
   };
 
-  
   // Send message to backend
   const sendMessage = async (customMessage = null) => {
     const message = (customMessage || input).trim();
@@ -404,7 +531,6 @@ export default function FloatingTravelAssistant() {
       setLoading(false);
     }
   };
-
 
   return (
     <>
@@ -564,6 +690,17 @@ export default function FloatingTravelAssistant() {
                   </button>
 
                   <button
+                    type="button"
+                    onClick={startHumanSupport}
+                    disabled={supportLoading}
+                    className="flex items-center gap-2 px-3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-60"
+                  >
+                    <Headset size={17} />
+                    <span className="hidden sm:inline">Talk to a Human</span>
+                    <span className="sm:hidden">Support</span>
+                  </button>
+
+                  <button
                     onClick={() => setIsOpen(false)}
                     className="p-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 transition"
                     title="Minimize assistant"
@@ -678,59 +815,57 @@ export default function FloatingTravelAssistant() {
                               </div>
 
                               {/* TRAVELPORT FLIGHT RESULTS */}
-{msg.flightResults && (
-  <div className="mt-5 space-y-4">
+                              {msg.flightResults && (
+                                <div className="mt-5 space-y-4">
+                                  <div className="flex items-center justify-between gap-3">
+                                    <h3 className="font-bold text-lg text-[#10243e]">
+                                      Available Flights
+                                    </h3>
 
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="font-bold text-lg text-[#10243e]">
-        Available Flights
-      </h3>
+                                    <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full shrink-0">
+                                      {msg.flightResults.totalOffers ??
+                                        msg.flightResults.offers?.length ??
+                                        0}{" "}
+                                      options
+                                    </span>
+                                  </div>
 
-      <span className="text-xs font-semibold bg-blue-50 text-blue-700 px-3 py-1 rounded-full shrink-0">
-        {msg.flightResults.totalOffers ??
-          msg.flightResults.offers?.length ??
-          0}{" "}
-        options
-      </span>
-    </div>
-
-    {Array.isArray(msg.flightResults.offers) &&
-    msg.flightResults.offers.length > 0 ? (
-
-      msg.flightSearch ? (
-
-        <FlightCardList
-          flightList={msg.flightResults.offers}
-          adults={msg.flightSearch.adults}
-          passengerCount={msg.flightSearch.passengerCount}
-          travelClass={msg.flightSearch.travelClass}
-          origin={msg.flightSearch.origin}
-          destination={msg.flightSearch.destination}
-          date={msg.flightSearch.date}
-          returnDate={msg.flightSearch.returnDate}
-          tripType={msg.flightSearch.tripType}
-        />
-
-      ) : (
-
-        <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">
-          Flight offers were returned, but the search details
-          were missing. Please repeat the search before
-          selecting a flight.
-        </p>
-
-      )
-
-    ) : (
-
-      <p className="text-sm text-gray-500 bg-gray-50 rounded-xl p-4">
-        No individual flight offers were included in this response.
-      </p>
-
-    )}
-
-  </div>
-)}
+                                  {Array.isArray(msg.flightResults.offers) &&
+                                  msg.flightResults.offers.length > 0 ? (
+                                    msg.flightSearch ? (
+                                      <FlightCardList
+                                        flightList={msg.flightResults.offers}
+                                        adults={msg.flightSearch.adults}
+                                        passengerCount={
+                                          msg.flightSearch.passengerCount
+                                        }
+                                        travelClass={
+                                          msg.flightSearch.travelClass
+                                        }
+                                        origin={msg.flightSearch.origin}
+                                        destination={
+                                          msg.flightSearch.destination
+                                        }
+                                        date={msg.flightSearch.date}
+                                        returnDate={msg.flightSearch.returnDate}
+                                        tripType={msg.flightSearch.tripType}
+                                      />
+                                    ) : (
+                                      <p className="text-sm text-amber-700 bg-amber-50 rounded-xl p-4">
+                                        Flight offers were returned, but the
+                                        search details were missing. Please
+                                        repeat the search before selecting a
+                                        flight.
+                                      </p>
+                                    )
+                                  ) : (
+                                    <p className="text-sm text-gray-500 bg-gray-50 rounded-xl p-4">
+                                      No individual flight offers were included
+                                      in this response.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                             </>
                           ) : (
                             <div className="whitespace-pre-wrap">
@@ -801,6 +936,195 @@ export default function FloatingTravelAssistant() {
                 </div>
               </footer>
             </div>
+
+            {/* HUMAN SUPPORT OVERLAY */}
+            {supportMode && (
+              <div className="fixed inset-0 z-[100] bg-slate-50 flex flex-col">
+                {/* Support header */}
+                <header className="shrink-0 bg-white border-b border-gray-200 px-4 sm:px-8 py-4">
+                  <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setSupportMode(false)}
+                        className="p-2 rounded-xl hover:bg-gray-100 text-gray-700"
+                        aria-label="Back to AI assistant"
+                      >
+                        <ArrowLeft size={21} />
+                      </button>
+
+                      <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                        <Headset size={22} />
+                      </div>
+
+                      <div>
+                        <h2 className="font-bold text-gray-900">
+                          ViewTrip Human Support
+                        </h2>
+                        <p className="text-xs text-gray-500">
+                          Speak with our support team
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href="https://wa.me/2349134490422"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-3 py-2.5 rounded-xl text-sm font-semibold"
+                    >
+                      <MessageCircle size={17} />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </a>
+                  </div>
+                </header>
+
+                {/* Support messages */}
+                <main className="flex-1 overflow-y-auto px-4 py-6">
+                  <div className="max-w-3xl mx-auto">
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-6">
+                      <p className="text-sm text-blue-900 font-medium">
+                        Human agents respond during business hours.
+                        ViewTrip AI remains available 24/7.
+                      </p>
+                    </div>
+
+                    {supportNotice && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
+                        <p className="text-sm text-amber-900">
+                          {supportNotice}
+                        </p>
+                        <p className="text-xs text-amber-800 mt-2">
+                          Sign in to your ViewTrip customer account, then return
+                          here to start an in-app support conversation.
+                        </p>
+                      </div>
+                    )}
+
+                    {supportError && (
+                      <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 mb-5 text-sm">
+                        {supportError}
+                      </div>
+                    )}
+
+                    {!supportNotice && supportConversation && (
+                      <>
+                        <div className="flex justify-center mb-5">
+                          <span className="text-xs bg-white border border-gray-200 rounded-full px-4 py-2 text-gray-500">
+                            {supportConversation.status === "pending"
+                              ? "Waiting for a support agent"
+                              : supportConversation.status === "active"
+                              ? "Support conversation active"
+                              : "This conversation has been resolved"}
+                          </span>
+                        </div>
+
+                        <div className="space-y-4">
+                          {supportMessages.map((message, index) => {
+                            const isCustomer =
+                              message.senderRole === "customer";
+
+                            return (
+                              <div
+                                key={message._id || index}
+                                className={`flex ${
+                                  isCustomer ? "justify-end" : "justify-start"
+                                }`}
+                              >
+                                <div
+                                  className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 ${
+                                    isCustomer
+                                      ? "bg-blue-600 text-white rounded-br-sm"
+                                      : "bg-white border border-gray-200 text-gray-800 rounded-bl-sm"
+                                  }`}
+                                >
+                                  <p className="text-xs font-semibold mb-1 opacity-75">
+                                    {isCustomer
+                                      ? "You"
+                                      : message.senderName ||
+                                        "ViewTrip Support"}
+                                  </p>
+
+                                  <p className="text-sm whitespace-pre-wrap break-words">
+                                    {message.content}
+                                  </p>
+
+                                  {message.createdAt && (
+                                    <p className="text-[10px] mt-2 opacity-60">
+                                      {new Date(
+                                        message.createdAt
+                                      ).toLocaleString()}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {supportConversation.status === "resolved" && (
+                          <div className="text-center mt-8">
+                            <p className="text-sm text-gray-600 mb-4">
+                              This support request is closed. You can start a new
+                              request if you need more help.
+                            </p>
+
+                            <button
+                              type="button"
+                              onClick={startHumanSupport}
+                              disabled={supportLoading}
+                              className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl text-sm font-semibold disabled:opacity-60"
+                            >
+                              Start a New Support Request
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {!supportConversation &&
+                      !supportNotice &&
+                      supportLoading && (
+                        <p className="text-center text-sm text-gray-500 py-8">
+                          Connecting you to ViewTrip Support...
+                        </p>
+                      )}
+                  </div>
+                </main>
+
+                {/* Customer message input */}
+                {supportConversation?.status !== "resolved" &&
+                  supportConversation && (
+                    <footer className="shrink-0 bg-white border-t border-gray-200 px-4 py-4">
+                      <form
+                        onSubmit={sendSupportMessage}
+                        className="max-w-3xl mx-auto flex items-center gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={supportInput}
+                          onChange={(event) =>
+                            setSupportInput(event.target.value)
+                          }
+                          placeholder="Type your message to support..."
+                          maxLength={2000}
+                          className="flex-1 min-w-0 border border-gray-300 rounded-xl px-4 py-3 text-sm outline-none focus:border-blue-500"
+                          disabled={supportLoading}
+                        />
+
+                        <button
+                          type="submit"
+                          disabled={supportLoading || !supportInput.trim()}
+                          className="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl disabled:opacity-50"
+                          aria-label="Send support message"
+                        >
+                          <Send size={19} />
+                        </button>
+                      </form>
+                    </footer>
+                  )}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

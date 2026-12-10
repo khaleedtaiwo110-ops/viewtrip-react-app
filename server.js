@@ -16,6 +16,7 @@ import flightRoutes from "./server/routes/flightRoutes.js";
 import { testHotelbedsConnection } from "./server/integrations/hotelbeds/hotelbedsTest.js";
 import hotelbedsRoutes from "./server/routes/hotelbedsRoutes.js";
 import hotelRoutes from "./server/routes/hotelRoutes.js";
+import supportRoutes from "./server/routes/supportRoutes.js";
 
 import {
   sendBookingEmails,
@@ -70,7 +71,7 @@ app.use("/api/visas", visaRoutes);
 app.use("/api/customer", customerAuthRoutes);
 app.use("/api/hotelbeds", hotelbedsRoutes);
 app.use("/api/hotels", hotelRoutes);
-
+app.use("/api/support", supportRoutes);
 
 // Travelport flight search and pricing routes.
 // Existing endpoints remain:

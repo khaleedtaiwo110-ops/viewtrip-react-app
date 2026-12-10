@@ -46,6 +46,13 @@ function AdminDashboard() {
       path: "/admin/customers",
       available: true,
     },
+    {
+      title: "Customer Support",
+      description: "Read customer support requests, reply to messages and resolve conversations.",
+      icon: "💬",
+      path: "/admin/support",
+      available: true,
+    },
   ];
 
   return (
@@ -62,7 +69,8 @@ function AdminDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">
         <div className="bg-white rounded-xl p-6 shadow-sm border">
           <p className="text-sm text-gray-500">Management Sections</p>
-          <h2 className="text-3xl font-bold mt-2">5</h2>
+          <h2 className="text-3xl font-bold mt-2">{sections.length}</h2>
+
         </div>
 
         <div className="bg-white rounded-xl p-6 shadow-sm border">

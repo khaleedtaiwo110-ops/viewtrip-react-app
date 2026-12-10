@@ -36,6 +36,7 @@ import AdminLayout from "./admin/AdminLayout";
 import VisaManagement from "./admin/VisaManagement";
 import TourManagement from "./admin/TourManagement";
 import CustomerManagement from "./admin/CustomerManagement"; 
+import SupportManagement from "./admin/SupportManagement";
 
 function App() {
   const location = useLocation();
@@ -55,6 +56,7 @@ function App() {
           <Route path="tours" element={<TourManagement />} />
           <Route path="bookings" element={<BookingManagement />} />
           <Route path="customers" element={<CustomerManagement />} />
+          <Route path="support" element={<SupportManagement />} />
         </Route>
       </Routes>
     );

@@ -80,6 +80,7 @@ function AdminLayout() {
     { label: "Tour Packages", path: "/admin/tours", icon: "🌍" },
     { label: "Destinations", path: "/admin/destinations", icon: "📍" },
     { label: "Flight Information", path: "/admin/flights", icon: "✈️" },
+    { label: "Support Inbox", path: "/admin/support", icon: "💬" },
     { label: "Settings", path: "/admin/settings", icon: "⚙️" },
   ];
 
