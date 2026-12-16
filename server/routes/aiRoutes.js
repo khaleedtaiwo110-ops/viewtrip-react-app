@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { searchTravelportFlights } from "../services/travelportService.js";
 import { searchLiveHotelAvailability } from "../services/hotelbedsSearchService.js";
+import { resolveFlightDateExpression } from "../utils/flightDateResolver.js";
 
 const router = express.Router();
 
@@ -539,25 +540,86 @@ if (travelContext && typeof travelContext === "object") {
         });
       }
 
+      
+      // Resolve the customer's natural-language departure date.
+      const dateResolution = resolveFlightDateExpression(
+        flightRequest.dateExpression
+      );
+
+      if (!dateResolution.success) {
+        const answer =
+          dateResolution.reason === "past"
+            ? `The departure date ${dateResolution.date} has already passed. Please choose a future travel date.`
+            : "I couldn't understand that departure date. Please give me a clearer date, such as next Friday or the first Sunday of next month.";
+
+        return res.status(200).json({
+          success: true,
+          answer,
+          recommendations,
+          flightResults: null,
+          flightSearch: null,
+        });
+      }
+
+      const resolvedDate = dateResolution.date;
+
+      // Resolve an optional return date too.
+      let resolvedReturnDate = null;
+
+      if (flightRequest.returnDateExpression) {
+        const returnResolution = resolveFlightDateExpression(
+          flightRequest.returnDateExpression
+        );
+
+        if (!returnResolution.success) {
+          const answer =
+            returnResolution.reason === "past"
+              ? `The return date ${returnResolution.date} has already passed. Please provide a future return date.`
+              : "I couldn't understand your return date. Please clarify it.";
+
+          return res.status(200).json({
+            success: true,
+            answer,
+            recommendations,
+            flightResults: null,
+            flightSearch: null,
+          });
+        }
+
+        resolvedReturnDate = returnResolution.date;
+
+        if (resolvedReturnDate <= resolvedDate) {
+          return res.status(200).json({
+            success: true,
+            answer:
+              "Your return date must be after your departure date. Please provide another return date.",
+            recommendations,
+            flightResults: null,
+            flightSearch: null,
+          });
+        }
+      }
+
       const flightResult = await searchTravelportFlights({
         origin: originResult.airport.iata,
         destination: destinationResult.airport.iata,
-        date: flightRequest.date,
-        returnDate: flightRequest.returnDate || undefined,
+        date: resolvedDate,
+        returnDate: resolvedReturnDate || undefined,
         adults: Number(flightRequest.adults) || 1,
         children: Number(flightRequest.children) || 0,
         infants: Number(flightRequest.infants) || 0,
         travelClass: flightRequest.travelClass || "Economy",
       });
 
+
       const routeName =
         `${originResult.airport.city} (${originResult.airport.iata}) to ` +
         `${destinationResult.airport.city} (${destinationResult.airport.iata})`;
 
       const answer =
-        flightResult.totalOffers > 0
-          ? `I found ${flightResult.totalOffers} flight option(s) for ${routeName} on ${flightRequest.date}. The prices and flight details below are from our Travelport search. Select an option to continue.`
-          : `Travelport returned no available flight offers for ${routeName} on ${flightRequest.date}. Try another date or route.`;
+  flightResult.totalOffers > 0
+    ? `I found ${flightResult.totalOffers} flight option(s) for ${routeName} on ${resolvedDate}. The prices and flight details below are from our Travelport search. Select an option to continue.`
+    : `Travelport returned no available flight offers for ${routeName} on ${resolvedDate}. Try another date or route.`;
 
       const adults = Number(flightRequest.adults) || 1;
 const children = Number(flightRequest.children) || 0;
@@ -572,14 +634,14 @@ return res.status(200).json({
   flightSearch: {
     origin: originResult.airport.iata,
     destination: destinationResult.airport.iata,
-    date: flightRequest.date,
-    returnDate: flightRequest.returnDate || null,
+    date: resolvedDate,
+    returnDate: resolvedReturnDate,
     adults,
     children,
     infants,
     passengerCount: adults + children + infants,
     travelClass: flightRequest.travelClass || "Economy",
-    tripType: flightRequest.returnDate ? "roundtrip" : "oneway",
+    tripType: resolvedReturnDate ? "roundtrip" : "oneway",
   },
 
   disclaimer:

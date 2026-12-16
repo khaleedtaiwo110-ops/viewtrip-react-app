@@ -10,9 +10,9 @@ const ai = new GoogleGenAI({
 
 // Primary model followed by fallback models.
 const MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.7-flash",
   "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.7-flash"
 ];
 
 const REQUEST_TIMEOUT = 22000;
@@ -56,30 +56,32 @@ const createTicketBookingTool = {
 };
 
 // FLIGHT SEARCH TOOL
+
+// FLIGHT SEARCH TOOL
 const searchFlightsTool = {
   name: "searchFlights",
   description:
-    "Searches real available flights through ViewTrip's Travelport connection. Use only when the customer has supplied a confirmed departure airport, destination airport and departure date. Never invent airport codes or dates. Ask the customer for missing or ambiguous details first.",
+    "Searches real available flights through ViewTrip's Travelport connection. Only call when the customer has explicitly supplied an origin, destination and departure date expression. Extract the customer's original date wording exactly into dateExpression. Examples include 'tomorrow', 'next Friday', 'first Sunday of next month', or '17 May 2027'. Never calculate or convert the date into YYYY-MM-DD yourself. Never invent a date. If the date is missing or ambiguous, ask the customer before calling this function.",
   parameters: {
     type: Type.OBJECT,
     properties: {
       origin: {
         type: Type.STRING,
-        description:
-          "Departure city or airport name exactly as supplied by the customer",
+        description: "Departure city or airport name supplied by the customer",
       },
       destination: {
         type: Type.STRING,
+        description: "Destination city or airport name supplied by the customer",
+      },
+      dateExpression: {
+        type: Type.STRING,
         description:
-          "Destination city or airport name exactly as supplied by the customer",
+          "The exact natural-language departure date expression used by the customer. Do not convert it to an ISO date or invent wording.",
       },
-      date: {
+      returnDateExpression: {
         type: Type.STRING,
-        description: "Departure date in YYYY-MM-DD format",
-      },
-      returnDate: {
-        type: Type.STRING,
-        description: "Optional return date in YYYY-MM-DD format",
+        description:
+          "Optional exact natural-language return date expression supplied by the customer.",
       },
       adults: {
         type: Type.NUMBER,
@@ -98,9 +100,10 @@ const searchFlightsTool = {
         description: "Economy, PremiumEconomy, Business or First",
       },
     },
-    required: ["origin", "destination", "date"],
+    required: ["origin", "destination"],
   },
 };
+
 
 // HOTEL SEARCH TOOL
 const searchHotelsTool = {
@@ -173,6 +176,7 @@ async function generateWithFallback(contents, config) {
     try {
       console.log(`Sending request to Gemini: ${model}`);
 
+      const modelStartTime = Date.now();
       const response = await ai.models.generateContent({
         model,
         contents,
@@ -185,6 +189,10 @@ async function generateWithFallback(contents, config) {
       });
 
       console.log(`Gemini response received from ${model}.`);
+
+      console.log(
+        `Gemini ${model} completed in ${Date.now() - modelStartTime}ms`
+     );
 
       return response;
     } catch (error) {
@@ -250,34 +258,48 @@ FLIGHT SEARCH RULES:
 
 1. When a customer requests actual flight availability,
    use the searchFlights function only after collecting
-   the required details.
+   origin, destination and departure date expression.
 
-2. Required details are departure airport, destination
-   airport and departure date.
+2. The customer may express dates naturally, including
+   "tomorrow", "next Friday", "this weekend",
+   "first Sunday of next month", "last Monday in January",
+   or a specific calendar date.
 
-3. Ask for missing details instead of guessing.
+3. Extract the customer's original date wording exactly
+   into dateExpression.
 
-4. Never invent airport codes, flight schedules,
+4. Never calculate, convert or invent a date.
+   The backend resolves the date expression.
+
+5. If the customer has not supplied a departure date,
+   ask for it and wait for their response.
+
+6. If the date expression is unclear or ambiguous,
+   ask the customer to clarify it.
+
+7. Never use an example date, current date or an
+   assistant-generated date as the customer's travel date.
+
+8. Never invent airport codes, flight schedules,
    airlines, prices or availability.
 
-5. If a city has multiple airports, ask the customer
+9. If a city has multiple airports, ask the customer
    which airport they prefer.
 
-6. Default to one adult in Economy only when the
+10. Default to one adult in Economy only when the
    customer has not specified otherwise.
 
-7. A flight search is not a booking or ticket purchase.
+11. A flight search is not a booking or ticket purchase.
 
-8. Flight search results must come from Travelport.
+12. Flight search results must come from Travelport.
 
-9. Use the airport directory supplied in WEBSITE DATA
+13. Use the airport directory supplied in WEBSITE DATA
    to identify airports.
 
-10. Pass the customer's city or airport name to
+14. Pass the customer's city or airport name to
     searchFlights. Do not invent IATA codes.
 
-11. If a city has multiple airports, ask the customer
-    to choose one before searching.
+15. If a city has multiple airports, ask the customer
 
 HOTEL SEARCH RULES:
 
@@ -543,13 +565,66 @@ console.log("============================================");
   if (response.functionCalls?.length) {
     const call = response.functionCalls[0];
 
+    
     if (call.name === "searchFlights") {
+      const flightArgs = call.args || {};
+
+      // Only messages written by the customer count as date confirmation.
+      const customerMessages = [
+        ...(Array.isArray(history)
+          ? history
+              .filter((item) => item?.role === "user")
+              .map((item) => item.content || "")
+          : []),
+        message,
+      ];
+
+      const customerText = customerMessages.join("\n").toLowerCase();
+
+      const dateExpression =
+        typeof flightArgs.dateExpression === "string"
+          ? flightArgs.dateExpression.trim()
+          : "";
+
+      // Gemini must return the customer's actual date wording.
+      const dateConfirmed =
+        dateExpression.length > 0 &&
+        customerText.includes(dateExpression.toLowerCase());
+
+      if (!dateConfirmed) {
+        return {
+          reply:
+            "What date would you like to travel? You can give me a specific date or say something like next Friday.",
+          bookingCreated: null,
+          flightSearchRequest: null,
+        };
+      }
+
+      const returnDateExpression =
+  typeof flightArgs.returnDateExpression === "string"
+    ? flightArgs.returnDateExpression.trim()
+    : "";
+
+const returnDateConfirmed =
+  !returnDateExpression ||
+  customerText.includes(returnDateExpression.toLowerCase());
+
+if (!returnDateConfirmed) {
+  return {
+    reply:
+      "What date would you like to return? Please provide your return date.",
+    bookingCreated: null,
+    flightSearchRequest: null,
+  };
+}
+
       return {
         reply: "I'm checking available flights for you.",
         bookingCreated: null,
-        flightSearchRequest: call.args,
+        flightSearchRequest: flightArgs,
       };
     }
+
 
     if (call.name === "searchHotels") {
       return {

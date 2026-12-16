@@ -217,6 +217,23 @@ const isValidDate = (value) => {
   );
 };
 
+const getTodayInLagos = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const dateParts = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value])
+  );
+
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+};
+
+const isPastDate = (value) => value < getTodayInLagos();
+
 const parsePassengerCount = (value, defaultValue) => {
   const parsed = Number(value ?? defaultValue);
   return Number.isInteger(parsed) ? parsed : NaN;
@@ -338,6 +355,12 @@ export async function searchTravelportFlights({
     );
   }
 
+  if (isPastDate(date)) {
+    throw new Error(
+      "Departure date cannot be in the past. Ask the customer for a future travel date."
+    );
+  }
+
   if (
     returnDate &&
     (!isValidDate(returnDate) || returnDate <= date)
@@ -389,12 +412,17 @@ export async function searchTravelportFlights({
   ];
 
   if (returnDate) {
-    searchCriteriaFlight.push({
-      "@type": "SearchCriteriaFlight",
-      departureDate: returnDate,
-      From: { value: destinationCode },
-      To: { value: originCode },
-    });
+    if (!isValidDate(returnDate) || returnDate <= date) {
+      throw new Error(
+        "Return date must be valid and after departure date."
+      );
+    }
+
+    if (isPastDate(returnDate)) {
+      throw new Error(
+        "Return date cannot be in the past."
+      );
+    }
   }
 
   const searchPayload = {
