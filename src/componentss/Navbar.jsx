@@ -1,13 +1,12 @@
 
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, X, UserRound } from "lucide-react";
+import { Menu, X, UserRound, Plane } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FaFacebookF,
   FaInstagram,
   FaXTwitter,
-  FaGlobe
 } from "react-icons/fa6";
 
 const Navbar = () => {
@@ -18,50 +17,15 @@ const Navbar = () => {
   const isHome = location.pathname === "/";
 
   const navLinks = [
-    { name: "Home", path: "/" },
+    { name: "Flights", path: "/flight-offers" },
+    { name: "Hotels", path: "/Trendinghotels" },
     { name: "Tours", path: "/tours" },
-    { name: "About", path: "/about-us" },
-    { name: "Contact", path: "/contact" },
-    { name: "Search Flights", path: "/flight-offers" },
     { name: "Flight Tracking", path: "/flight-tracking" },
     { name: "Visas", path: "/visas" },
     { name: "Travel Blog", path: "/blog" },
-    { name: "Trending Hotels", path: "/Trendinghotels" },
+    { name: "About", path: "/about-us" },
+    { name: "Contact", path: "/contact" },
   ];
-
-  useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 100);
-    };
-
-    window.addEventListener("scroll", onScroll);
-
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Close menu whenever the route changes
-  useEffect(() => {
-    setIsOpen(false);
-  }, [location.pathname]);
-
-  // Prevent background scrolling while mobile menu is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  const textColor = isHome
-    ? scrolled
-      ? "text-gray-700"
-      : "text-white"
-    : "text-gray-700";
 
   const socialLinks = [
     {
@@ -81,111 +45,108 @@ const Navbar = () => {
     },
   ];
 
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 50);
+    };
+
+    window.addEventListener("scroll", onScroll);
+    onScroll();
+
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.body.style.overflow = isOpen ? "hidden" : "";
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
+
+  const activeLink = (path) => location.pathname === path;
+
   return (
-    <header className="fixed top-0 left-0 w-full z-[1000]">
+    <header className="fixed top-0 left-0 w-full z-[1000] pointer-events-none">
 
-      {/* MOBILE HEADER - SAME ON EVERY PAGE */}
-      <div className="md:hidden relative bg-white shadow-md">
-        <div className="h-[68px] px-4 flex items-center justify-between">
+      {/* MOBILE NAVIGATION */}
+      <div className="md:hidden pointer-events-auto relative">
 
-          <Link
-            to="/"
-            onClick={() => setIsOpen(false)}
-            className="text-2xl font-extrabold text-gray-900 tracking-tight"
-          >
-            ViewTrip
-            <span className="text-orange-500">Travels</span>
-          </Link>
+        <div className="bg-white shadow-md">
+          <div className="h-[68px] px-5 flex items-center justify-between">
 
-          <button
-            type="button"
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 text-gray-900 hover:bg-orange-50 hover:text-orange-500 transition-colors"
-            aria-label={isOpen ? "Close menu" : "Open menu"}
-            aria-expanded={isOpen}
-          >
-            {isOpen ? <X size={25} /> : <Menu size={25} />}
-          </button>
+            <Link to="/" className="text-2xl font-extrabold text-gray-900">
+              ViewTrip
+              <span className="text-orange-500">Travels</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setIsOpen(!isOpen)}
+              className="w-11 h-11 flex items-center justify-center rounded-xl bg-gray-100 text-gray-900"
+              aria-label={isOpen ? "Close menu" : "Open menu"}
+            >
+              {isOpen ? <X size={25} /> : <Menu size={25} />}
+            </button>
+
+          </div>
         </div>
 
-        {/* MOBILE MENU */}
         <AnimatePresence>
           {isOpen && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25, ease: "easeInOut" }}
-              className="absolute top-full left-0 w-full bg-white shadow-xl border-t border-gray-100 overflow-hidden"
+              className="absolute top-full left-0 w-full bg-white shadow-xl overflow-hidden"
             >
-              <div className="max-h-[calc(100dvh-68px)] overflow-y-auto overscroll-contain">
+              <div className="max-h-[calc(100dvh-68px)] overflow-y-auto">
 
                 <nav className="px-5 py-4">
-                  <ul className="flex flex-col">
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.name}
+                      to={link.path}
+                      className={`block py-3 px-3 border-b border-gray-100 rounded-lg ${
+                        activeLink(link.path)
+                          ? "text-orange-500 bg-orange-50 font-bold"
+                          : "text-gray-700 font-medium"
+                      }`}
+                    >
+                      {link.name}
+                    </Link>
+                  ))}
 
-                    {navLinks.map((link) => {
-                      const active =
-                        location.pathname === link.path;
-
-                      return (
-                        <li key={link.name}>
-                          <Link
-                            to={link.path}
-                            onClick={() => setIsOpen(false)}
-                            className={`block py-3.5 px-3 border-b border-gray-100 rounded-lg transition-colors ${
-                              active
-                                ? "text-orange-500 bg-orange-50 font-bold"
-                                : "text-gray-700 font-medium hover:text-orange-500 hover:bg-gray-50"
-                            }`}
-                          >
-                            {link.name}
-                          </Link>
-                        </li>
-                      );
-                    })}
-
-                    <li className="mt-4">
-                      <Link
-                        to="/account"
-                        onClick={() => setIsOpen(false)}
-                        className="flex items-center justify-center gap-2 bg-orange-500 hover:bg-orange-600 text-white py-3.5 rounded-xl font-bold transition-colors"
-                      >
-                        <UserRound size={19} />
-                        My Account
-                      </Link>
-                    </li>
-
-                  </ul>
+                  <Link
+                    to="/account"
+                    className="mt-4 flex items-center justify-center gap-2 bg-orange-500 text-white py-3 rounded-xl font-bold"
+                  >
+                    <UserRound size={19} />
+                    My Account
+                  </Link>
                 </nav>
 
-                {/* CONTACT INFORMATION */}
-                <div className="mx-5 mb-5 p-4 rounded-2xl bg-gray-50 border border-gray-100">
-
-                  <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+                <div className="mx-5 mb-5 p-4 rounded-2xl bg-gray-50">
+                  <p className="font-bold text-gray-800 mb-3">
                     Contact ViewTrip
                   </p>
 
-                  <a
-                    href="tel:08023236840"
-                    className="block text-gray-800 font-bold mb-2"
-                  >
-                    📞 08023236840
+                  <a href="tel:08023236840" className="block mb-2 text-gray-800">
+                    08023236840
                   </a>
 
                   <a
                     href="mailto:info@viewtriptravels.com"
-                    className="block text-sm text-gray-600 break-all"
+                    className="block text-sm text-gray-600"
                   >
-                    ✉️ info@viewtriptravels.com
+                    info@viewtriptravels.com
                   </a>
 
-                  <p className="text-xs text-gray-500 mt-3">
-                    We're open 24/7
-                  </p>
-
-                  {/* SOCIAL LINKS */}
-                  <div className="flex items-center gap-5 mt-5 pt-4 border-t border-gray-200">
-
+                  <div className="flex gap-5 mt-5 text-gray-600">
                     {socialLinks.map((social) => (
                       <a
                         key={social.name}
@@ -193,12 +154,10 @@ const Navbar = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={social.name}
-                        className="text-gray-600 text-lg hover:text-orange-500 transition-colors"
                       >
                         {social.icon}
                       </a>
                     ))}
-
                   </div>
                 </div>
 
@@ -208,114 +167,146 @@ const Navbar = () => {
         </AnimatePresence>
       </div>
 
-      {/* DESKTOP TOP BAR - NON-HOMEPAGE */}
-      {!isHome && (
-        <div className="hidden md:flex px-6 py-2 bg-black/40 text-white text-sm justify-between items-center">
-          <div className="flex items-center gap-6">
-            <span>📞 09134490422</span>
-            <span>✉️ info@viewtriptravels.com</span>
-          </div>
-
-          <div className="flex items-center gap-5 text-lg">
-            {socialLinks.map((social) => (
-              <a
-                key={social.name}
-                href={social.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={social.name}
-                className="hover:text-orange-400 transition-colors"
-              >
-                {social.icon}
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* DESKTOP HOMEPAGE BRAND HEADER */}
+      {/* DESKTOP HOMEPAGE NAVIGATION */}
       {isHome && (
-        <div
-          className={`hidden md:block transition-all duration-500 ${
-            scrolled
-              ? "bg-white shadow-sm"
-              : "bg-white/10 backdrop-blur-md"
-          }`}
-        >
-          <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+        <div className="hidden md:block pointer-events-auto">
+          <nav
+            className={`max-w-7xl mx-auto mt-6 px-6 py-3 rounded-full border transition-all duration-500 ${
+              scrolled
+                ? "bg-white/95 backdrop-blur-xl border-gray-200 shadow-xl"
+                : "bg-white/10 backdrop-blur-xl border-white/30 shadow-lg"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-5">
 
-            <Link
-              to="/"
-              className={`text-3xl font-extrabold ${
-                scrolled ? "text-gray-900" : "text-white"
-              }`}
-            >
-              ViewTrip
-              <span className="text-orange-400">Travels</span>
-            </Link>
+              {/* BRAND */}
+              <Link to="/" className="flex items-center gap-2 shrink-0">
+                <div className="w-9 h-9 rounded-full bg-orange-500 flex items-center justify-center">
+                  <Plane size={19} className="text-white" />
+                </div>
 
-            <div
-              className={`flex flex-col text-right ${
-                scrolled ? "text-gray-700" : "text-white"
-              }`}
-            >
-              <span className="text-sm opacity-90">📞 Call Us</span>
-              <span className="font-bold text-lg">08023236840</span>
-              <span className="text-xs opacity-80">
-                We're open 24/7
-              </span>
-            </div>
+                <span
+                  className={`text-xl font-extrabold tracking-tight ${
+                    scrolled ? "text-gray-900" : "text-white"
+                  }`}
+                >
+                  ViewTrip
+                  <span className="text-orange-400">Travels</span>
+                </span>
+              </Link>
 
-          </div>
-        </div>
-      )}
-
-      {/* DESKTOP NAVIGATION */}
-      <nav
-        className={`hidden md:block w-full transition-all duration-500 ${
-          scrolled
-            ? "bg-white shadow-md"
-            : isHome
-            ? "bg-white/20 backdrop-blur-md"
-            : "bg-white shadow-sm"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-6 py-3">
-
-          <ul className="flex items-center justify-center gap-7 text-base font-medium">
-
-            {navLinks.map((link) => {
-              const active = location.pathname === link.path;
-
-              return (
-                <li key={link.name}>
+              {/* NAV LINKS */}
+              <div className="flex items-center gap-5 xl:gap-7">
+                {[
+                  { name: "Flights", path: "/flight-offers" },
+                  { name: "Hotels", path: "/Trendinghotels" },
+                  { name: "Tours", path: "/tours" },
+                  { name: "Tracking", path: "/flight-tracking" },
+                  { name: "Visas", path: "/visas" },
+                  { name: "Blog", path: "/blog" },
+                  { name: "About", path: "/about-us" },
+                  { name: "Contact", path: "/contact" },
+                ].map((link) => (
                   <Link
+                    key={link.name}
                     to={link.path}
-                    className={`${textColor} transition-all duration-300 ${
-                      active
-                        ? "text-orange-500 border-b-2 border-orange-500 pb-1"
-                        : "hover:text-orange-500"
+                    className={`text-xs xl:text-sm font-medium whitespace-nowrap transition-colors ${
+                      scrolled
+                        ? "text-gray-700 hover:text-orange-500"
+                        : "text-white/95 hover:text-orange-300"
                     }`}
                   >
                     {link.name}
                   </Link>
-                </li>
-              );
-            })}
+                ))}
+              </div>
 
-            <li>
-              <Link
-                to="/account"
-                className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-full transition-all shadow-sm"
-              >
-                <UserRound size={17} />
-                My Account
-              </Link>
-            </li>
+              {/* ACCOUNT */}
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  to="/account"
+                  className={`px-5 py-2 rounded-full text-sm font-semibold border transition-all ${
+                    scrolled
+                      ? "border-gray-300 text-gray-800 hover:bg-gray-100"
+                      : "border-white/60 text-white hover:bg-white/10"
+                  }`}
+                >
+                  Sign in
+                </Link>
 
-          </ul>
+                <Link
+                  to="/account"
+                  className="px-5 py-2 rounded-full text-sm font-bold bg-orange-500 hover:bg-orange-600 text-white shadow-md transition-all"
+                >
+                  My Account
+                </Link>
+              </div>
+
+            </div>
+          </nav>
         </div>
-      </nav>
+      )}
+
+      {/* OTHER PAGES NAVIGATION */}
+      {!isHome && (
+        <div className="hidden md:block pointer-events-auto">
+
+          <div className="bg-gray-950 text-white/80 text-xs px-8 py-2 flex justify-between">
+            <div className="flex gap-6">
+              <span>Call: 08023236840</span>
+              <span>info@viewtriptravels.com</span>
+            </div>
+
+            <div className="flex gap-5">
+              {socialLinks.map((social) => (
+                <a
+                  key={social.name}
+                  href={social.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={social.name}
+                >
+                  {social.icon}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <nav className="bg-white shadow-md">
+            <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+
+              <Link to="/" className="text-2xl font-extrabold text-gray-900">
+                ViewTrip
+                <span className="text-orange-500">Travels</span>
+              </Link>
+
+              <div className="flex items-center gap-6">
+                {navLinks.map((link) => (
+                  <Link
+                    key={link.name}
+                    to={link.path}
+                    className={`text-sm font-medium transition-colors ${
+                      activeLink(link.path)
+                        ? "text-orange-500"
+                        : "text-gray-700 hover:text-orange-500"
+                    }`}
+                  >
+                    {link.name}
+                  </Link>
+                ))}
+
+                <Link
+                  to="/account"
+                  className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-full text-sm font-bold"
+                >
+                  My Account
+                </Link>
+              </div>
+
+            </div>
+          </nav>
+        </div>
+      )}
 
     </header>
   );

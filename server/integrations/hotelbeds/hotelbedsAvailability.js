@@ -28,6 +28,8 @@ export async function searchHotelbedsAvailability({
   return hotelbedsRequest(
     "POST",
     "/hotel-api/1.0/hotels",
-    requestBody
+    requestBody,
+    undefined,
+    { mtls: true }
   );
 }
