@@ -8,13 +8,13 @@ import {
   ChevronRight,
   Plane,
   Clock,
-  ShieldCheck,
   Luggage,
   ChevronDown,
   ChevronUp,
   CheckCircle2,
   AlertCircle,
-  Info
+  Info,
+  ShieldCheck
 } from "lucide-react";
 
 import airlines from "../data/airlines.json";
@@ -25,7 +25,6 @@ import airlines from "../data/airlines.json";
 
 const normalizeAirlineCode = (code) => {
   if (!code) return "";
-
   return String(code).trim().toUpperCase();
 };
 
@@ -69,6 +68,26 @@ const formatDuration = (durationStr) => {
 };
 
 // ==========================================
+// DATE FORMATTER
+// ==========================================
+
+const formatTravelDate = (date) => {
+  if (!date) return "Date unavailable";
+
+  const parsed = new Date(`${date}T00:00:00`);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return date;
+  }
+
+  return parsed.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+};
+
+// ==========================================
 // PRICE HELPERS
 // ==========================================
 
@@ -100,6 +119,61 @@ const formatPrice = (flight) => {
 };
 
 // ==========================================
+// JOURNEY HELPERS
+// ==========================================
+
+const getOfferJourneys = (flight) => {
+  if (
+    Array.isArray(flight?.journeys) &&
+    flight.journeys.length > 0
+  ) {
+    return flight.journeys;
+  }
+
+  // Backward compatibility with older normalized offers.
+  const oldFlights = Array.isArray(flight?.flights)
+    ? flight.flights
+    : [];
+
+  if (oldFlights.length === 0) return [];
+
+  return [
+    {
+      index: 1,
+      origin: oldFlights[0]?.departure?.airport || null,
+      destination:
+        oldFlights[oldFlights.length - 1]?.arrival?.airport ||
+        null,
+      flights: oldFlights,
+      stops: flight?.stops ?? null,
+      duration: flight?.duration || null
+    }
+  ];
+};
+
+const getJourneyLabel = (index, total, tripType) => {
+  if (total <= 1) return "Flight";
+
+  if (tripType === "return" || tripType === "round") {
+    return index === 0 ? "Outbound" : "Return";
+  }
+
+  return `Journey ${index + 1}`;
+};
+
+const getJourneyStops = (journey) => {
+  if (Number.isInteger(journey?.stops) && journey.stops >= 0) {
+    return journey.stops;
+  }
+
+  const segmentCount = Array.isArray(journey?.flights)
+    ? journey.flights.length
+    : 0;
+
+  return segmentCount > 0 ? segmentCount - 1 : null;
+};
+
+// ==========================================
 // MAIN COMPONENT
 // ==========================================
 
@@ -112,7 +186,9 @@ export default function FlightCardList({
   date,
   returnDate,
   tripType,
-  passengerCount
+  passengerCount,
+  legs = [],
+  flexibleDates = false
 }) {
   const navigate = useNavigate();
 
@@ -125,6 +201,8 @@ export default function FlightCardList({
 
   const scrollRef = useRef(null);
 
+  if (offers.length === 0) return null;
+
   // ==========================================
   // AIRLINE NAME RESOLUTION
   // ==========================================
@@ -136,11 +214,10 @@ export default function FlightCardList({
       return "Airline details unavailable";
     }
 
-    const matchingOffer = offers.find((offer) => {
-      return (
+    const matchingOffer = offers.find(
+      (offer) =>
         normalizeAirlineCode(offer?.airline) === normalizedCode
-      );
-    });
+    );
 
     return (
       matchingOffer?.airlineName ||
@@ -149,33 +226,37 @@ export default function FlightCardList({
     );
   };
 
-  if (offers.length === 0) return null;
+  // ==========================================
+  // COMPARISON MATRIX
+  // Only compare offers with one journey.
+  // Return and multi-city offers are excluded
+  // because their stops cannot be compared as
+  // one continuous journey.
+  // ==========================================
 
-  // ==========================================
-  // UNIQUE AIRLINES
-  // ==========================================
+  const comparableOffers = offers.filter((offer) => {
+    const journeys = getOfferJourneys(offer);
+
+    return (
+      journeys.length === 1 &&
+      Number.isInteger(getJourneyStops(journeys[0]))
+    );
+  });
 
   const uniqueCarriers = Array.from(
     new Set(
-      offers.map((flight) => {
-        return normalizeAirlineCode(flight?.airline) || "GDS";
-      })
+      comparableOffers.map(
+        (flight) =>
+          normalizeAirlineCode(flight?.airline) || "GDS"
+      )
     )
   );
-
-  // ==========================================
-  // STOP CATEGORIES
-  // ==========================================
 
   const getStopCategory = (stops) => {
     if (stops === 0) return "nonStop";
     if (stops === 1) return "oneStop";
     return "twoPlusStops";
   };
-
-  // ==========================================
-  // AIRLINE COMPARISON MATRIX
-  // ==========================================
 
   const matrixData = {};
 
@@ -187,13 +268,14 @@ export default function FlightCardList({
     };
   });
 
-  offers.forEach((flight) => {
+  comparableOffers.forEach((flight) => {
     const carrier =
       normalizeAirlineCode(flight?.airline) || "GDS";
 
-    const stops = flight?.stops;
-    
-    // Do not classify missing stop information as 2+ stops.
+    const stops = getJourneyStops(
+      getOfferJourneys(flight)[0]
+    );
+
     if (!Number.isInteger(stops) || stops < 0) return;
 
     const category = getStopCategory(stops);
@@ -217,13 +299,8 @@ export default function FlightCardList({
     });
   });
 
-  // ==========================================
-  // MATRIX CELL
-  // ==========================================
-
   const renderCellContent = (carrierCode, category) => {
-    const flights =
-      matrixData[carrierCode]?.[category] || [];
+    const flights = matrixData[carrierCode]?.[category] || [];
 
     if (flights.length === 0) {
       return (
@@ -234,7 +311,6 @@ export default function FlightCardList({
     }
 
     const lowest = flights[0];
-
     const priceFormatted = formatPrice(lowest);
 
     const isSelected =
@@ -248,10 +324,7 @@ export default function FlightCardList({
           setSelectedCellFilter(
             isSelected
               ? null
-              : {
-                  carrierCode,
-                  stopType: category
-                }
+              : { carrierCode, stopType: category }
           );
         }}
         className={`w-full h-full py-3 px-2 text-xs font-black rounded-xl transition-all flex flex-col items-center justify-center ${
@@ -269,10 +342,6 @@ export default function FlightCardList({
     );
   };
 
-  // ==========================================
-  // MATRIX SCROLL
-  // ==========================================
-
   const handleScroll = (direction) => {
     if (!scrollRef.current) return;
 
@@ -283,28 +352,82 @@ export default function FlightCardList({
   };
 
   // ==========================================
-  // FILTERED FLIGHTS
+  // FILTERED OFFERS
   // ==========================================
 
   const displayedFlights = selectedCellFilter
     ? offers.filter((flight) => {
+        const journeys = getOfferJourneys(flight);
+
+        if (journeys.length !== 1) return false;
+
         const carrier =
           normalizeAirlineCode(flight?.airline) || "GDS";
 
-        const stops = flight?.stops;
+        const stops = getJourneyStops(journeys[0]);
 
         if (!Number.isInteger(stops) || stops < 0) {
           return false;
         }
 
-        const category = getStopCategory(stops);
-
         return (
           carrier === selectedCellFilter.carrierCode &&
-          category === selectedCellFilter.stopType
+          getStopCategory(stops) === selectedCellFilter.stopType
         );
       })
     : offers;
+
+  // ==========================================
+  // BOOKING HANDOFF
+  // ==========================================
+
+  const handleSelectDeal = (flight) => {
+    const journeys = getOfferJourneys(flight);
+
+    // Use the search form legs when available.
+    // Otherwise reconstruct them from the normalized journeys.
+    const bookingLegs =
+      Array.isArray(legs) && legs.length > 0
+        ? legs
+        : journeys.map((journey) => ({
+            origin: journey.origin || "",
+            destination: journey.destination || "",
+            date:
+              journey.flights?.[0]?.departure?.date || ""
+          }));
+
+    navigate("/booking", {
+      state: {
+        flight,
+        origin,
+        destination,
+        date,
+        returnDate,
+        tripType,
+        legs: bookingLegs,
+        flexibleDates,
+        passengers: passengerCount || adults || 1,
+        adults,
+        travelClass,
+
+        // Preserve the normalized journey information.
+        journeys,
+
+        // Preserve original provider references for repricing.
+        references: flight?.references || null,
+        identifier: flight?.identifier || null
+      }
+    });
+  };
+
+  // ==========================================
+  // PASSENGER COUNT
+  // ==========================================
+
+  const passengerTotal = Math.max(
+    1,
+    Number(passengerCount || adults || 1)
+  );
 
   // ==========================================
   // RENDER
@@ -313,157 +436,168 @@ export default function FlightCardList({
   return (
     <div className="space-y-6">
 
-      {/* AIRLINE COMPARISON MATRIX */}
+      {/* ======================================
+          AIRLINE COMPARISON MATRIX
+      ====================================== */}
 
-      <div className="bg-white rounded-3xl border-2 border-slate-200/90 shadow-xl overflow-hidden">
+      {comparableOffers.length > 0 && (
+        <div className="bg-white rounded-3xl border-2 border-slate-200/90 shadow-xl overflow-hidden">
 
-        <div className="bg-slate-900 text-white p-5 md:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <div className="bg-slate-900 text-white p-5 md:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
 
-          <div>
-            <div className="flex items-center gap-2">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
 
-              <span className="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-black uppercase tracking-wider">
-                GDS Live Matrix
-              </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-black uppercase tracking-wider">
+                  GDS Live Matrix
+                </span>
 
-              <h2 className="text-xl font-black tracking-tight">
-                Best Deals by Airline
-              </h2>
+                <h2 className="text-xl font-black tracking-tight">
+                  Best Deals by Airline
+                </h2>
 
+              </div>
+
+              <p className="text-xs font-medium text-slate-400 mt-1">
+                {origin || "Origin unavailable"} → {destination || "Destination unavailable"}
+                {" "}· Select a cell to filter single-journey fares
+              </p>
             </div>
 
-            <p className="text-xs font-medium text-slate-400 mt-1">
-              {origin || "Origin unavailable"} → {destination || "Destination unavailable"} · Select a cell to filter options
-            </p>
+            <div className="text-xs font-bold text-slate-300 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+              {offers.length} Total Fares Found
+            </div>
+
           </div>
 
-          <div className="text-xs font-bold text-slate-300 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-            {offers.length} Total Fares Found
-          </div>
+          <div className="relative p-2 md:p-4">
 
-        </div>
+            <button
+              type="button"
+              onClick={() => handleScroll("left")}
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 p-2 bg-white border border-slate-200 rounded-full shadow-lg text-slate-700 hover:bg-slate-50 transition-all hidden md:flex items-center justify-center"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
 
-        <div className="relative p-2 md:p-4">
+            <button
+              type="button"
+              onClick={() => handleScroll("right")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-2 bg-white border border-slate-200 rounded-full shadow-lg text-slate-700 hover:bg-slate-50 transition-all hidden md:flex items-center justify-center"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleScroll("left")}
-            className="absolute left-3 top-1/2 -translate-y-1/2 z-20 p-2 bg-white border border-slate-200 rounded-full shadow-lg text-slate-700 hover:bg-slate-50 transition-all hidden md:flex items-center justify-center"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+            <div
+              className="overflow-x-auto scrollbar-none"
+              ref={scrollRef}
+            >
+              <table className="w-full min-w-[750px] border-collapse text-center">
 
-          <button
-            type="button"
-            onClick={() => handleScroll("right")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-2 bg-white border border-slate-200 rounded-full shadow-lg text-slate-700 hover:bg-slate-50 transition-all hidden md:flex items-center justify-center"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+                <thead>
+                  <tr className="border-b border-slate-200">
 
-          <div
-            className="overflow-x-auto scrollbar-none"
-            ref={scrollRef}
-          >
-            <table className="w-full min-w-[750px] border-collapse text-center">
+                    <th className="w-36 p-4 text-left bg-white sticky left-0 z-10 text-xs font-black uppercase tracking-wider text-slate-400">
+                      Routing
+                    </th>
 
-              <thead>
-                <tr className="border-b border-slate-200">
+                    {uniqueCarriers.map((carrierCode) => (
+                      <th
+                        key={carrierCode}
+                        className="p-3 min-w-[130px] align-bottom bg-white"
+                      >
+                        <div className="flex flex-col items-center space-y-2 p-2 rounded-2xl hover:bg-slate-50 transition-colors">
 
-                  <th className="w-36 p-4 text-left bg-white sticky left-0 z-10 text-xs font-black uppercase tracking-wider text-slate-400">
-                    Routing
-                  </th>
+                          <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center">
+                            <img
+                              src={getAirlineLogo(carrierCode)}
+                              alt={getAirlineName(carrierCode)}
+                              className="w-full h-full object-contain rounded-xl"
+                              onError={(event) => {
+                                event.currentTarget.onerror = null;
+                                event.currentTarget.src =
+                                  "https://images.kiwi.com/airlines/64/default.png";
+                              }}
+                            />
+                          </div>
 
-                  {uniqueCarriers.map((carrierCode) => (
-                    <th
-                      key={carrierCode}
-                      className="p-3 min-w-[130px] align-bottom bg-white"
-                    >
-                      <div className="flex flex-col items-center space-y-2 p-2 rounded-2xl hover:bg-slate-50 transition-colors">
+                          <span className="text-xs font-black text-slate-900 leading-tight truncate max-w-[110px]">
+                            {getAirlineName(carrierCode)}
+                          </span>
 
-                        <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 p-1.5 flex items-center justify-center">
-
-                          <img
-                            src={getAirlineLogo(carrierCode)}
-                            alt={getAirlineName(carrierCode)}
-                            className="w-full h-full object-contain rounded-xl"
-                            onError={(event) => {
-                              event.currentTarget.onerror = null;
-                              event.currentTarget.src =
-                                "https://images.kiwi.com/airlines/64/default.png";
-                            }}
-                          />
+                          <span className="text-[9px] font-bold text-slate-400">
+                            {carrierCode}
+                          </span>
 
                         </div>
-
-                        <span className="text-xs font-black text-slate-900 leading-tight truncate max-w-[110px]">
-                          {getAirlineName(carrierCode)}
-                        </span>
-
-                        <span className="text-[9px] font-bold text-slate-400">
-                          {carrierCode}
-                        </span>
-
-                      </div>
-                    </th>
-                  ))}
-
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-
-                {[
-                  {
-                    key: "nonStop",
-                    label: "Non-Stop",
-                    color: "bg-emerald-500"
-                  },
-                  {
-                    key: "oneStop",
-                    label: "1 Stop",
-                    color: "bg-blue-500"
-                  },
-                  {
-                    key: "twoPlusStops",
-                    label: "2+ Stops",
-                    color: "bg-amber-500"
-                  }
-                ].map((row) => (
-                  <tr key={row.key}>
-
-                    <td className="p-4 text-xs font-black text-slate-900 text-left bg-white sticky left-0 z-10">
-                      <span
-                        className={`inline-block w-2 h-2 rounded-full mr-1.5 ${row.color}`}
-                      />
-                      {row.label}
-                    </td>
-
-                    {uniqueCarriers.map((carrier) => (
-                      <td
-                        key={carrier}
-                        className="p-1.5 bg-slate-50/40"
-                      >
-                        {renderCellContent(carrier, row.key)}
-                      </td>
+                      </th>
                     ))}
 
                   </tr>
-                ))}
+                </thead>
 
-              </tbody>
+                <tbody className="divide-y divide-slate-100">
 
-            </table>
+                  {[
+                    {
+                      key: "nonStop",
+                      label: "Non-Stop",
+                      color: "bg-emerald-500"
+                    },
+                    {
+                      key: "oneStop",
+                      label: "1 Stop",
+                      color: "bg-blue-500"
+                    },
+                    {
+                      key: "twoPlusStops",
+                      label: "2+ Stops",
+                      color: "bg-amber-500"
+                    }
+                  ].map((row) => (
+                    <tr key={row.key}>
+
+                      <td className="p-4 text-xs font-black text-slate-900 text-left bg-white sticky left-0 z-10">
+                        <span
+                          className={`inline-block w-2 h-2 rounded-full mr-1.5 ${row.color}`}
+                        />
+                        {row.label}
+                      </td>
+
+                      {uniqueCarriers.map((carrier) => (
+                        <td
+                          key={carrier}
+                          className="p-1.5 bg-slate-50/40"
+                        >
+                          {renderCellContent(carrier, row.key)}
+                        </td>
+                      ))}
+
+                    </tr>
+                  ))}
+
+                </tbody>
+
+              </table>
+            </div>
+
           </div>
 
+          {offers.length !== comparableOffers.length && (
+            <div className="px-5 pb-4 text-[11px] text-slate-500">
+              Return and multi-city fares are displayed below. They are excluded from this single-journey stop comparison.
+            </div>
+          )}
+
         </div>
+      )}
 
-      </div>
-
-      {/* ACTIVE FILTER */}
+      {/* ======================================
+          ACTIVE FILTER
+      ====================================== */}
 
       {selectedCellFilter && (
-        <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-2xl px-5 py-3 text-xs font-bold text-orange-900 shadow-sm">
+        <div className="flex items-center justify-between gap-3 bg-orange-50 border border-orange-200 rounded-2xl px-5 py-3 text-xs font-bold text-orange-900 shadow-sm">
 
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 text-orange-600 shrink-0" />
@@ -472,8 +606,8 @@ export default function FlightCardList({
               Showing results for{" "}
               <strong>
                 {getAirlineName(selectedCellFilter.carrierCode)}
-              </strong>{" "}
-              ({selectedCellFilter.stopType})
+              </strong>
+              {" "}({selectedCellFilter.stopType})
             </span>
           </div>
 
@@ -488,12 +622,13 @@ export default function FlightCardList({
         </div>
       )}
 
-      {/* FLIGHT CARDS */}
+      {/* ======================================
+          FLIGHT OFFER CARDS
+      ====================================== */}
 
       <div className="space-y-4">
 
         {displayedFlights.map((flight, flightIdx) => {
-
           const carrierCode =
             normalizeAirlineCode(flight?.airline) || "GDS";
 
@@ -504,31 +639,27 @@ export default function FlightCardList({
 
           const logoUrl = getAirlineLogo(carrierCode);
 
-          const flightUniqueId = `flight-${flight?.id || flight?.reference || "offer"}-${flightIdx}`;
+          const flightUniqueId = [
+            "flight",
+            flight?.id || flight?.reference || flight?.offerKey || "offer",
+            flightIdx
+          ].join("-");
 
           const isDetailsOpen =
             expandedFlightId === flightUniqueId;
 
-          // PRICE
-
           const rawTotal = getNumericPrice(flight);
-
           const hasValidPrice = rawTotal !== null;
 
           const formattedPrice = formatPrice(flight);
 
-          const passengerTotal = Math.max(
-            1,
-            Number(adults || passengerCount || 1)
-          );
+          const flightCurrencyCode =
+            flight?.price?.currency || "";
 
           const flightPerPersonNum =
             hasValidPrice
               ? rawTotal / passengerTotal
               : null;
-
-          const flightCurrencyCode =
-            flight?.price?.currency || "";
 
           const formattedFlightPerPerson =
             flightPerPersonNum !== null
@@ -537,48 +668,24 @@ export default function FlightCardList({
                 ).toLocaleString()}`
               : "Unavailable";
 
-          // ITINERARY
+          const journeys = getOfferJourneys(flight);
 
-          const flightSegments = Array.isArray(flight?.flights)
-            ? flight.flights
-            : [];
-
-          const firstFlight = flightSegments[0] || {};
-
-          const lastFlight =
-            flightSegments[flightSegments.length - 1] || {};
-
-          const depTime =
-            firstFlight.departure?.time || "Time unavailable";
-
-          const depAirport =
-            firstFlight.departure?.airport ||
-            origin ||
-            "Airport unavailable";
-
-          const arrTime =
-            lastFlight.arrival?.time || "Time unavailable";
-
-          const arrAirport =
-            lastFlight.arrival?.airport ||
-            destination ||
-            "Airport unavailable";
-
-          const stopsCount = flight?.stops ?? null;
-
-          const durationFormatted = formatDuration(
-            flight?.duration
-          );
+          const totalJourneys = journeys.length;
 
           const cabinClass =
             flight?.fare?.products?.[0]?.cabin ||
             travelClass ||
             "Class unavailable";
 
-          // FARE POLICY
-
           const isRefundable =
             flight?.fare?.refundable ?? null;
+
+          const changePolicy =
+            isRefundable === null
+              ? "Refund conditions unavailable"
+              : isRefundable
+                ? "Refundable fare"
+                : "Non-refundable fare";
 
           const baggageAllowance = Array.isArray(
             flight?.fare?.baggage
@@ -591,15 +698,7 @@ export default function FlightCardList({
               ? "Baggage information available"
               : "Baggage details unavailable";
 
-          const changePolicy =
-            isRefundable === null
-              ? "Refund conditions unavailable"
-              : isRefundable
-                ? "Refundable fare"
-                : "Non-refundable fare";
-
           return (
-
             <motion.div
               key={flightUniqueId}
               initial={{ opacity: 0, y: 10 }}
@@ -608,7 +707,9 @@ export default function FlightCardList({
               className="bg-white rounded-3xl border-2 border-slate-200/90 shadow-sm hover:shadow-xl transition-all overflow-hidden"
             >
 
-              {/* MAIN FLIGHT SUMMARY */}
+              {/* =================================
+                  OFFER HEADER
+              ================================= */}
 
               <div className="p-5 md:p-6 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-5 relative">
 
@@ -621,7 +722,6 @@ export default function FlightCardList({
                     <div className="flex items-center gap-3">
 
                       <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center shrink-0">
-
                         <img
                           src={logoUrl}
                           alt={airlineTitle}
@@ -632,12 +732,10 @@ export default function FlightCardList({
                               "https://images.kiwi.com/airlines/64/default.png";
                           }}
                         />
-
                       </div>
 
                       <div>
-
-                        <div className="font-black text-slate-900 text-sm flex items-center gap-2">
+                        <div className="font-black text-slate-900 text-sm flex items-center gap-2 flex-wrap">
                           {airlineTitle}
 
                           <span className="text-[10px] font-black uppercase text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
@@ -648,7 +746,6 @@ export default function FlightCardList({
                         <div className="text-[11px] font-extrabold uppercase text-blue-600">
                           {cabinClass} Class
                         </div>
-
                       </div>
 
                     </div>
@@ -659,72 +756,174 @@ export default function FlightCardList({
 
                   </div>
 
-                  {/* ROUTE TIMING */}
+                  {/* =================================
+                      JOURNEY-BY-JOURNEY DISPLAY
+                  ================================= */}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-3 py-3 px-4 bg-slate-50/80 rounded-2xl border border-slate-100">
+                  <div className="space-y-3">
 
-                    <div className="space-y-0.5">
+                    {journeys.map((journey, journeyIdx) => {
+                      const journeyFlights = Array.isArray(
+                        journey?.flights
+                      )
+                        ? journey.flights
+                        : [];
 
-                      <div className="text-xl font-black text-slate-900">
-                        {depTime}
+                      const firstFlight =
+                        journeyFlights[0] || {};
+
+                      const lastFlight =
+                        journeyFlights[journeyFlights.length - 1] || {};
+
+                      const journeyOrigin =
+                        journey?.origin ||
+                        firstFlight.departure?.airport ||
+                        "Origin unavailable";
+
+                      const journeyDestination =
+                        journey?.destination ||
+                        lastFlight.arrival?.airport ||
+                        "Destination unavailable";
+
+                      const depTime =
+                        firstFlight.departure?.time ||
+                        "Time unavailable";
+
+                      const arrTime =
+                        lastFlight.arrival?.time ||
+                        "Time unavailable";
+
+                      const depDate =
+                        firstFlight.departure?.date || null;
+
+                      const arrDate =
+                        lastFlight.arrival?.date || null;
+
+                      const stopsCount =
+                        getJourneyStops(journey);
+
+                      const durationFormatted =
+                        formatDuration(
+                          journey?.duration ||
+                          firstFlight.duration
+                        );
+
+                      const journeyLabel =
+                        getJourneyLabel(
+                          journeyIdx,
+                          totalJourneys,
+                          tripType
+                        );
+
+                      return (
+                        <div
+                          key={`${flightUniqueId}-journey-${journeyIdx}`}
+                          className="rounded-2xl border border-slate-200 overflow-hidden"
+                        >
+
+                          <div className="px-4 py-2 bg-slate-100 flex flex-wrap justify-between items-center gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                              {journeyLabel}
+                            </span>
+
+                            <span className="text-[10px] font-bold text-slate-500">
+                              {formatTravelDate(depDate)}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 items-center gap-3 py-4 px-4 bg-slate-50/80">
+
+                            <div className="space-y-0.5">
+                              <div className="text-xl font-black text-slate-900">
+                                {depTime}
+                              </div>
+
+                              <div className="text-xs font-black text-slate-500 uppercase">
+                                {journeyOrigin}
+                                <span className="text-[10px] text-slate-400 font-bold ml-1">
+                                  (Dep)
+                                </span>
+                              </div>
+
+                              {depDate && (
+                                <div className="text-[10px] font-bold text-slate-400">
+                                  {formatTravelDate(depDate)}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="space-y-1 text-center flex flex-col items-center">
+
+                              <div className="text-[10px] font-black text-slate-700 flex items-center justify-center gap-1">
+                                <Clock className="w-3 h-3 text-orange-600" />
+                                {durationFormatted}
+                              </div>
+
+                              <div className="w-full flex items-center gap-1 my-0.5 px-2">
+                                <div className="h-0.5 flex-1 bg-slate-300 rounded-full" />
+                                <Plane className="w-3.5 h-3.5 text-orange-600 shrink-0 rotate-90" />
+                                <div className="h-0.5 flex-1 bg-slate-300 rounded-full" />
+                              </div>
+
+                              <div
+                                className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-md ${
+                                  stopsCount === 0
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-orange-100 text-orange-800"
+                                }`}
+                              >
+                                {stopsCount === null
+                                  ? "Stops unavailable"
+                                  : stopsCount === 0
+                                    ? "Direct Flight"
+                                    : `${stopsCount} Stop(s)`}
+                              </div>
+
+                            </div>
+
+                            <div className="space-y-0.5 sm:text-right">
+                              <div className="text-xl font-black text-slate-900">
+                                {arrTime}
+                              </div>
+
+                              <div className="text-xs font-black text-slate-500 uppercase">
+                                {journeyDestination}
+                                <span className="text-[10px] text-slate-400 font-bold ml-1">
+                                  (Arr)
+                                </span>
+                              </div>
+
+                              {arrDate && (
+                                <div className="text-[10px] font-bold text-slate-400">
+                                  {formatTravelDate(arrDate)}
+                                </div>
+                              )}
+                            </div>
+
+                          </div>
+
+                          {journeyIdx < totalJourneys - 1 && (
+                            <div className="px-4 py-2 bg-orange-50 border-t border-orange-100 text-[10px] font-bold text-orange-800">
+                              <Info className="w-3 h-3 inline mr-1" />
+                              Separate journey leg — not a connecting flight.
+                            </div>
+                          )}
+
+                        </div>
+                      );
+                    })}
+
+                    {journeys.length === 0 && (
+                      <div className="p-4 bg-slate-50 rounded-xl text-xs text-slate-500">
+                        Journey details are unavailable for this offer.
                       </div>
-
-                      <div className="text-xs font-black text-slate-500 uppercase">
-                        {depAirport}{" "}
-                        <span className="text-[10px] text-slate-400 font-bold">
-                          (Dep)
-                        </span>
-                      </div>
-
-                    </div>
-
-                    <div className="space-y-1 text-center flex flex-col items-center">
-
-                      <div className="text-[10px] font-black text-slate-700 flex items-center justify-center gap-1">
-                        <Clock className="w-3 h-3 text-orange-600" />
-                        {durationFormatted}
-                      </div>
-
-                      <div className="w-full flex items-center gap-1 my-0.5 px-2">
-                        <div className="h-0.5 flex-1 bg-slate-300 rounded-full" />
-                        <Plane className="w-3.5 h-3.5 text-orange-600 shrink-0 rotate-90" />
-                        <div className="h-0.5 flex-1 bg-slate-300 rounded-full" />
-                      </div>
-
-                      <div
-                        className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-md ${
-                          stopsCount === 0
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-orange-100 text-orange-800"
-                        }`}
-                      >
-                        {stopsCount === null
-                          ? "Stops unavailable"
-                          : stopsCount === 0
-                            ? "Direct Flight"
-                            : `${stopsCount} Stop(s)`}
-                      </div>
-
-                    </div>
-
-                    <div className="space-y-0.5 sm:text-right">
-
-                      <div className="text-xl font-black text-slate-900">
-                        {arrTime}
-                      </div>
-
-                      <div className="text-xs font-black text-slate-500 uppercase">
-                        {arrAirport}{" "}
-                        <span className="text-[10px] text-slate-400 font-bold">
-                          (Arr)
-                        </span>
-                      </div>
-
-                    </div>
+                    )}
 
                   </div>
 
-                  {/* BAGGAGE AND REFUND INFORMATION */}
+                  {/* =================================
+                      BAGGAGE AND FARE INFORMATION
+                  ================================= */}
 
                   <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
 
@@ -736,7 +935,6 @@ export default function FlightCardList({
                     <span>•</span>
 
                     <span className="flex items-center gap-1">
-
                       {isRefundable === null ? (
                         <Info className="w-3.5 h-3.5 text-slate-400" />
                       ) : isRefundable ? (
@@ -746,14 +944,15 @@ export default function FlightCardList({
                       )}
 
                       {changePolicy}
-
                     </span>
 
                   </div>
 
                 </div>
 
-                {/* PRICE AND ACTIONS */}
+                {/* =================================
+                    PRICE AND ACTIONS
+                ================================= */}
 
                 <div className="w-full lg:w-48 flex lg:flex-col items-center lg:items-end justify-between lg:justify-center gap-3 border-t lg:border-t-0 pt-4 lg:pt-0 lg:pl-5 lg:border-l border-slate-200 shrink-0">
 
@@ -793,25 +992,11 @@ export default function FlightCardList({
                       ) : (
                         <ChevronDown className="w-3.5 h-3.5" />
                       )}
-
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        navigate("/booking", {
-                          state: {
-                            flight,
-                            origin,
-                            destination,
-                            date,
-                            returnDate,
-                            tripType,
-                            passengers: passengerCount || adults,
-                            travelClass
-                          }
-                        });
-                      }}
+                      onClick={() => handleSelectDeal(flight)}
                       className="px-4 py-2.5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-1.5"
                     >
                       <span>Select Deal</span>
@@ -824,12 +1009,12 @@ export default function FlightCardList({
 
               </div>
 
-              {/* EXPANDED DETAILS */}
+              {/* =================================
+                  EXPANDED DETAILS
+              ================================= */}
 
               <AnimatePresence>
-
                 {isDetailsOpen && (
-
                   <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
@@ -838,102 +1023,132 @@ export default function FlightCardList({
                     className="border-t-2 border-slate-100 bg-slate-50/70 p-5 md:p-6 space-y-6"
                   >
 
-                    {/* FLIGHT SEGMENTS */}
+                    {/* SEGMENTS PER JOURNEY */}
 
-                    <div className="space-y-3">
+                    <div className="space-y-5">
 
                       <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                         <Plane className="w-3.5 h-3.5 text-orange-600" />
-                        Detailed Flight Itinerary Segments
+                        Detailed Flight Itinerary
                       </h4>
 
-                      <div className="space-y-3">
+                      {journeys.map((journey, journeyIdx) => {
+                        const journeyFlights = Array.isArray(
+                          journey?.flights
+                        )
+                          ? journey.flights
+                          : [];
 
-                        {flightSegments.map((seg, segIdx) => {
+                        return (
+                          <div
+                            key={`${flightUniqueId}-details-${journeyIdx}`}
+                            className="space-y-3"
+                          >
 
-                          const segmentCarrier =
-                            seg?.operatingAirline ||
-                            seg?.carrier ||
-                            carrierCode;
+                            <div className="flex items-center justify-between gap-2">
+                              <h5 className="text-xs font-black text-slate-800 uppercase">
+                                {getJourneyLabel(
+                                  journeyIdx,
+                                  totalJourneys,
+                                  tripType
+                                )}
+                              </h5>
 
-                          const segmentAirlineName =
-                            seg?.operatingAirlineName ||
-                            seg?.airlineName ||
-                            getAirlineName(segmentCarrier);
-
-                          return (
-
-                            <div
-                              key={`${flightUniqueId}-segment-${segIdx}`}
-                              className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
-                            >
-
-                              <div className="flex items-center gap-3">
-
-                                <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center font-black text-xs">
-                                  {segIdx + 1}
-                                </div>
-
-                                <div>
-
-                                  <div className="text-xs font-black text-slate-900">
-                                    {seg.departure?.airport || "Airport unavailable"} → {seg.arrival?.airport || "Airport unavailable"}
-                                  </div>
-
-                                  <div className="text-[11px] font-bold text-slate-500">
-                                    Flight #{seg.flightNumber || "Flight number unavailable"} • Operated by {segmentAirlineName}
-                                  </div>
-
-                                </div>
-
-                              </div>
-
-                              <div className="flex items-center gap-6 text-xs font-bold text-slate-700">
-
-                                <div>
-                                  <span className="text-slate-400 block text-[9px] uppercase font-black">
-                                    Departure
-                                  </span>
-
-                                  <span className="text-slate-900 font-black">
-                                    {seg.departure?.time || "Unavailable"}
-                                  </span>
-                                </div>
-
-                                <div>
-                                  <span className="text-slate-400 block text-[9px] uppercase font-black">
-                                    Arrival
-                                  </span>
-
-                                  <span className="text-slate-900 font-black">
-                                    {seg.arrival?.time || "Unavailable"}
-                                  </span>
-                                </div>
-
-                                <div>
-                                  <span className="text-slate-400 block text-[9px] uppercase font-black">
-                                    Class
-                                  </span>
-
-                                  <span className="text-blue-600 font-black uppercase">
-                                    {cabinClass}
-                                  </span>
-                                </div>
-
-                              </div>
-
+                              <span className="text-[10px] font-bold text-slate-500">
+                                {journeyFlights.length} segment{journeyFlights.length !== 1 ? "s" : ""}
+                              </span>
                             </div>
 
-                          );
-                        })}
+                            {journeyFlights.map((seg, segIdx) => {
+                              const segmentCarrier =
+                                seg?.operatingAirline ||
+                                seg?.airline ||
+                                carrierCode;
 
-                        {flightSegments.length === 0 && (
-                          <p className="text-xs text-slate-500 bg-white p-4 rounded-xl border border-slate-200">
-                            Detailed segment information is unavailable for this offer.
-                          </p>
-                        )}
+                              const segmentAirlineName =
+                                seg?.operatingAirlineName ||
+                                seg?.airlineName ||
+                                getAirlineName(segmentCarrier);
 
-                      </div>
+                              return (
+                                <div
+                                  key={`${flightUniqueId}-journey-${journeyIdx}-segment-${segIdx}`}
+                                  className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+                                >
+
+                                  <div className="flex items-center gap-3">
+
+                                    <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center font-black text-xs">
+                                      {segIdx + 1}
+                                    </div>
+
+                                    <div>
+                                      <div className="text-xs font-black text-slate-900">
+                                        {seg.departure?.airport || "Airport unavailable"}
+                                        {" → "}
+                                        {seg.arrival?.airport || "Airport unavailable"}
+                                      </div>
+
+                                      <div className="text-[11px] font-bold text-slate-500">
+                                        Flight #{seg.flightNumber || "Unavailable"}
+                                        {" • "}
+                                        Operated by {segmentAirlineName}
+                                      </div>
+
+                                      <div className="text-[10px] font-bold text-slate-400 mt-1">
+                                        {formatTravelDate(seg.departure?.date)}
+                                      </div>
+                                    </div>
+
+                                  </div>
+
+                                  <div className="flex items-center gap-6 text-xs font-bold text-slate-700">
+
+                                    <div>
+                                      <span className="text-slate-400 block text-[9px] uppercase font-black">
+                                        Departure
+                                      </span>
+
+                                      <span className="text-slate-900 font-black">
+                                        {seg.departure?.time || "Unavailable"}
+                                      </span>
+                                    </div>
+
+                                    <div>
+                                      <span className="text-slate-400 block text-[9px] uppercase font-black">
+                                        Arrival
+                                      </span>
+
+                                      <span className="text-slate-900 font-black">
+                                        {seg.arrival?.time || "Unavailable"}
+                                      </span>
+                                    </div>
+
+                                    <div>
+                                      <span className="text-slate-400 block text-[9px] uppercase font-black">
+                                        Class
+                                      </span>
+
+                                      <span className="text-blue-600 font-black uppercase">
+                                        {cabinClass}
+                                      </span>
+                                    </div>
+
+                                  </div>
+
+                                </div>
+                              );
+                            })}
+
+                            {journeyFlights.length === 0 && (
+                              <p className="text-xs text-slate-500 bg-white p-4 rounded-xl border border-slate-200">
+                                Detailed segment information is unavailable for this journey.
+                              </p>
+                            )}
+
+                          </div>
+                        );
+                      })}
 
                     </div>
 
@@ -942,7 +1157,6 @@ export default function FlightCardList({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
                       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-
                         <div className="text-[10px] font-black uppercase text-slate-400">
                           Refundability & Changes
                         </div>
@@ -954,11 +1168,9 @@ export default function FlightCardList({
                         <p className="text-[11px] text-slate-500 font-medium">
                           Check the airline's applicable fare conditions before payment. Exact penalty rules are not available in this offer display.
                         </p>
-
                       </div>
 
                       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-
                         <div className="text-[10px] font-black uppercase text-slate-400">
                           Baggage Allowance
                         </div>
@@ -971,11 +1183,9 @@ export default function FlightCardList({
                         <p className="text-[11px] text-slate-500 font-medium">
                           Exact checked and cabin baggage quantities must be confirmed from the airline fare rules.
                         </p>
-
                       </div>
 
                       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-1.5">
-
                         <div className="text-[10px] font-black uppercase text-slate-400">
                           Booking Assistance
                         </div>
@@ -988,21 +1198,16 @@ export default function FlightCardList({
                         <p className="text-[11px] text-slate-500 font-medium">
                           Availability, final fare, ticketing and additional services are subject to confirmation during booking.
                         </p>
-
                       </div>
 
                     </div>
 
                   </motion.div>
-
                 )}
-
               </AnimatePresence>
 
             </motion.div>
-
           );
-
         })}
 
       </div>

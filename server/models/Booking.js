@@ -24,6 +24,30 @@ const selectedAddonSchema = new mongoose.Schema(
 );
 
 // ==========================================
+// MULTI-CITY JOURNEY LEG
+// ==========================================
+
+const flightLegSchema = new mongoose.Schema(
+  {
+    origin: {
+      type: String,
+      default: ""
+    },
+    destination: {
+      type: String,
+      default: ""
+    },
+    date: {
+      type: String,
+      default: ""
+    }
+  },
+  {
+    _id: false
+  }
+);
+
+// ==========================================
 // BOOKING SCHEMA
 // ==========================================
 
@@ -37,7 +61,6 @@ const bookingSchema = new mongoose.Schema(
         `VTR-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`
     },
 
-    // Customer account association (null for guest bookings)
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -76,10 +99,7 @@ const bookingSchema = new mongoose.Schema(
       trim: true
     },
 
-    // ==========================================
     // PRICE INFORMATION
-    // ==========================================
-
     totalPrice: {
       type: String,
       default: ""
@@ -92,10 +112,7 @@ const bookingSchema = new mongoose.Schema(
       trim: true
     },
 
-    // ==========================================
     // FLIGHT BOOKING INFORMATION
-    // ==========================================
-
     travelDate: {
       type: String,
       default: ""
@@ -111,6 +128,12 @@ const bookingSchema = new mongoose.Schema(
       default: "oneway"
     },
 
+    // Separate routes for multi-city bookings
+    legs: {
+      type: [flightLegSchema],
+      default: []
+    },
+
     passengers: {
       type: Number,
       min: 1,
@@ -122,7 +145,6 @@ const bookingSchema = new mongoose.Schema(
       default: "ECONOMY"
     },
 
-    // Flexible because Travelport offer structures can vary.
     flightDetails: {
       type: mongoose.Schema.Types.Mixed,
       default: null
@@ -133,10 +155,7 @@ const bookingSchema = new mongoose.Schema(
       default: []
     },
 
-    // ==========================================
     // HOTEL BOOKING INFORMATION
-    // ==========================================
-
     checkIn: {
       type: String,
       default: ""
@@ -159,10 +178,7 @@ const bookingSchema = new mongoose.Schema(
       default: 1
     },
 
-    // ==========================================
     // TOUR BOOKING INFORMATION
-    // ==========================================
-
     travelers: {
       type: Number,
       min: 1,
@@ -174,10 +190,7 @@ const bookingSchema = new mongoose.Schema(
       default: ""
     },
 
-    // ==========================================
     // VISA BOOKING INFORMATION
-    // ==========================================
-
     country: {
       type: String,
       default: ""
@@ -199,10 +212,7 @@ const bookingSchema = new mongoose.Schema(
       default: 1
     },
 
-    // ==========================================
     // ADDITIONAL INFORMATION
-    // ==========================================
-
     specialRequests: {
       type: String,
       default: ""

@@ -21,19 +21,19 @@ const createReferenceIndex = (
   const index = new Map();
 
   for (const record of records) {
-    if (record?.id) {
-      index.set(record.id, record);
-    }
+    if (record?.id) index.set(record.id, record);
   }
 
   return {
     get(reference) {
-      return reference
-        ? index.get(reference) || null
-        : null;
+      return reference ? index.get(reference) || null : null;
     }
   };
 };
+
+// ==========================================
+// FLIGHT NORMALIZATION
+// ==========================================
 
 const normalizeFlight = (flight) => {
   if (!flight) return null;
@@ -75,6 +75,10 @@ const normalizeFlight = (flight) => {
   };
 };
 
+// ==========================================
+// PRODUCT REFERENCE HELPERS
+// ==========================================
+
 const matchesProductReferences = (
   references,
   productReferences
@@ -87,6 +91,10 @@ const matchesProductReferences = (
     productReferences.includes(reference)
   );
 };
+
+// ==========================================
+// BAGGAGE
+// ==========================================
 
 const normalizeBaggage = (
   terms,
@@ -113,6 +121,10 @@ const normalizeBaggage = (
       }))
     }));
 };
+
+// ==========================================
+// PENALTIES
+// ==========================================
 
 const normalizePenaltyAmount = (penalty) => {
   const amount = penalty?.Amount || {};
@@ -185,11 +197,21 @@ const normalizePenalties = (
   };
 };
 
+// ==========================================
+// BRAND
+// ==========================================
+
 const normalizeBrand = (brand) => ({
   reference: brand?.id || null,
   name: brand?.name || null,
   attributes: asArray(brand?.BrandAttribute)
 });
+
+// ==========================================
+// PRODUCT NORMALIZATION
+// One Product = One itinerary leg
+// A Product can contain connecting flights.
+// ==========================================
 
 const normalizeProduct = (
   productReference,
@@ -203,7 +225,11 @@ const normalizeProduct = (
     return {
       reference: productReference,
       resolved: false,
+      sequence: null,
       flights: [],
+      origin: null,
+      destination: null,
+      stops: null,
       cabin: null,
       bookingClass: null,
       fareBasisCode: null,
@@ -230,6 +256,18 @@ const normalizeProduct = (
     })
     .filter(Boolean);
 
+  // Segment order within this individual Product.
+  flights.sort((a, b) => {
+    if (
+      a.segmentSequence == null ||
+      b.segmentSequence == null
+    ) {
+      return 0;
+    }
+
+    return a.segmentSequence - b.segmentSequence;
+  });
+
   const passengerFlights = asArray(
     product.PassengerFlight
   );
@@ -243,12 +281,36 @@ const normalizeProduct = (
   const brandReference =
     firstFlightProduct.Brand?.BrandRef || null;
 
+  const firstFlight = flights[0] || {};
+  const lastFlight = flights[flights.length - 1] || {};
+
+  const sequenceValues = flights
+    .map((flight) => flight.segmentSequence)
+    .filter(Number.isFinite);
+
   return {
     reference: productReference,
     resolved: true,
 
+    // Used to order itinerary Products.
+    sequence:
+      product.sequence ??
+      (sequenceValues.length
+        ? Math.min(...sequenceValues)
+        : null),
+
     totalDuration: product.totalDuration || null,
+
     flights,
+
+    origin: firstFlight.departure?.airport || null,
+    destination: lastFlight.arrival?.airport || null,
+
+    // Connections are calculated within this Product only.
+    stops:
+      flights.length > 0
+        ? flights.length - 1
+        : null,
 
     cabin: firstFlightProduct.cabin || null,
 
@@ -276,8 +338,10 @@ const normalizeProduct = (
   };
 };
 
-// Passenger products may contain duplicate flight references.
-// Remove duplicates without merging different journeys.
+// ==========================================
+// FALLBACK FLIGHT DEDUPLICATION
+// ==========================================
+
 const deduplicateFlights = (flights) => {
   const seen = new Set();
 
@@ -296,6 +360,57 @@ const deduplicateFlights = (flights) => {
     return true;
   });
 };
+
+// ==========================================
+// JOURNEY NORMALIZATION
+// ==========================================
+
+const normalizeJourney = (product, index) => {
+  const flights = Array.isArray(product?.flights)
+    ? product.flights
+    : [];
+
+  const firstFlight = flights[0] || {};
+  const lastFlight = flights[flights.length - 1] || {};
+
+  return {
+    index: index + 1,
+
+    sequence: product?.sequence ?? index + 1,
+
+    productReference: product?.reference || null,
+
+    origin:
+      product?.origin ||
+      firstFlight.departure?.airport ||
+      null,
+
+    destination:
+      product?.destination ||
+      lastFlight.arrival?.airport ||
+      null,
+
+    departure: firstFlight.departure || null,
+    arrival: lastFlight.arrival || null,
+
+    flights,
+
+    // This is the actual connection count for this leg.
+    stops: product?.stops ?? null,
+
+    duration: product?.totalDuration || null,
+
+    cabin: product?.cabin || null,
+
+    bookingClass: product?.bookingClass || null,
+
+    fareBasisCode: product?.fareBasisCode || null
+  };
+};
+
+// ==========================================
+// PRICE NORMALIZATION
+// ==========================================
 
 const normalizePrice = (price) => {
   const currency = price?.CurrencyCode?.value || null;
@@ -341,6 +456,10 @@ const normalizePrice = (price) => {
     )
   };
 };
+
+// ==========================================
+// MAIN NORMALIZER
+// ==========================================
 
 export const normalizeTravelportResponse = (rawData) => {
   const response =
@@ -389,7 +508,8 @@ export const normalizeTravelportResponse = (rawData) => {
       );
 
       for (const brandOffering of brandOfferings) {
-        const price = brandOffering.BestCombinablePrice || {};
+        const price =
+          brandOffering.BestCombinablePrice || {};
 
         const productReferences = asArray(
           brandOffering.Product
@@ -407,29 +527,67 @@ export const normalizeTravelportResponse = (rawData) => {
             )
         );
 
-        let flights = deduplicateFlights(
-          products.flatMap((product) => product.flights)
-        );
+        // Order the Products by their itinerary sequence.
+        const orderedProducts = [...products];
 
-        if (flights.length === 0) {
-          flights = asArray(option.flightRefs)
-            .map((reference) =>
-              normalizeFlight(flightIndex.get(reference))
-            )
-            .filter(Boolean);
-        }
-
-        // Sort only when sequence numbers are available.
-        flights.sort((a, b) => {
+        orderedProducts.sort((a, b) => {
           if (
-            a.segmentSequence == null ||
-            b.segmentSequence == null
+            a.sequence == null ||
+            b.sequence == null
           ) {
             return 0;
           }
 
-          return a.segmentSequence - b.segmentSequence;
+          return a.sequence - b.sequence;
         });
+
+        // Each Product becomes a separate journey leg.
+        let journeys = orderedProducts.map(
+          normalizeJourney
+        );
+
+        // Legacy fallback if Product references cannot resolve.
+        if (
+          journeys.length === 0 ||
+          journeys.every(
+            (journey) => journey.flights.length === 0
+          )
+        ) {
+          const fallbackFlights = deduplicateFlights(
+            asArray(option.flightRefs)
+              .map((reference) =>
+                normalizeFlight(flightIndex.get(reference))
+              )
+              .filter(Boolean)
+          );
+
+          if (fallbackFlights.length > 0) {
+            journeys = [
+              normalizeJourney(
+                {
+                  reference: null,
+                  sequence: 1,
+                  origin:
+                    fallbackFlights[0]?.departure?.airport ||
+                    null,
+                  destination:
+                    fallbackFlights[
+                      fallbackFlights.length - 1
+                    ]?.arrival?.airport || null,
+                  flights: fallbackFlights,
+                  stops: fallbackFlights.length - 1,
+                  totalDuration: null
+                },
+                0
+              )
+            ];
+          }
+        }
+
+        // Keep the old flat flights property for compatibility.
+        const flights = journeys.flatMap(
+          (journey) => journey.flights
+        );
 
         const termsReference =
           brandOffering.TermsAndConditions
@@ -459,6 +617,13 @@ export const normalizeTravelportResponse = (rawData) => {
 
         const firstFlight = flights[0] || {};
 
+        const isSingleJourney = journeys.length === 1;
+
+        const totalDuration =
+          isSingleJourney
+            ? journeys[0]?.duration || null
+            : null;
+
         const leg = {
           departure: offer.Departure || null,
           arrival: offer.Arrival || null
@@ -470,6 +635,23 @@ export const normalizeTravelportResponse = (rawData) => {
 
           leg,
           route: leg,
+
+          // NEW: explicit itinerary structure.
+          journeys,
+
+          // NEW: number of origin-destination legs.
+          journeyCount: journeys.length,
+
+          // NEW: itinerary summary.
+          itinerary: {
+            origin: journeys[0]?.origin || null,
+
+            destination:
+              journeys[journeys.length - 1]?.destination ||
+              null,
+
+            legs: journeys.length
+          },
 
           offerKey: [
             offer.id || "offer",
@@ -490,20 +672,19 @@ export const normalizeTravelportResponse = (rawData) => {
             (flight) => flight.flightNumber
           ),
 
+          // Legacy property: all segments, flattened.
           flights,
 
-          // This count is for the normalized offer's
-          // flight segments, not a guaranteed connection count
-          // for a multi-journey combination.
+          // Only report overall stops for a single journey.
+          // Never count a return leg as a connection.
           stops:
-            flights.length > 0
-              ? flights.length - 1
+            isSingleJourney
+              ? journeys[0]?.stops ?? null
               : null,
 
-          duration:
-            products.find(
-              (product) => product.totalDuration
-            )?.totalDuration || null,
+          // Overall duration is only safely available here
+          // when there is one journey.
+          duration: totalDuration,
 
           price: normalizePrice(price),
 

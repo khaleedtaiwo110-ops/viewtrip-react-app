@@ -195,6 +195,21 @@ app.post("/api/send-booking", async (req, res) => {
       travelDate: data.travelDate || "",
       returnDate: data.returnDate || "",
       tripType: data.tripType || "",
+      legs: Array.isArray(data.legs)
+        ? data.legs
+          .filter(
+             (leg) =>
+              leg &&
+              typeof leg.origin === "string" &&
+              typeof leg.destination === "string" &&
+              typeof leg.date === "string"
+          )
+          .map((leg) => ({
+            origin: leg.origin.trim().toUpperCase(),
+            destination: leg.destination.trim().toUpperCase(),
+            date: leg.date
+          }))
+        : [],
 
       // Flight information
       passengers: getPositiveNumber(data.passengers),

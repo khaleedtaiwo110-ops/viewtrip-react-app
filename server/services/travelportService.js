@@ -320,55 +320,127 @@ export async function searchTravelportFlights({
   destination,
   date,
   returnDate = null,
+  tripType = "oneway",
+  legs = [],
+  flexibleDates = false,
   adults = 1,
   children = 0,
   infants = 0,
   travelClass = "Economy",
 }) {
-  if (!origin || !destination || !date) {
-    throw new Error(
-      "Origin, destination and departure date are required."
-    );
+  const isMultiCity = tripType === "multicity";
+
+  // ==========================================
+  // BUILD ITINERARY LEGS
+  // ==========================================
+
+  let itineraryLegs = [];
+
+  if (isMultiCity) {
+    if (!Array.isArray(legs) || legs.length < 2 || legs.length > 6) {
+      throw new Error(
+        "Multi-city searches require between two and six flight legs."
+      );
+    }
+
+    itineraryLegs = legs.map((leg) => ({
+      origin: String(leg?.origin || "").trim().toUpperCase(),
+      destination: String(leg?.destination || "").trim().toUpperCase(),
+      date: String(leg?.date || "").trim(),
+    }));
+  } else {
+    itineraryLegs = [
+      {
+        origin: String(origin || "").trim().toUpperCase(),
+        destination: String(destination || "").trim().toUpperCase(),
+        date: String(date || "").trim(),
+      },
+    ];
+
+    if (returnDate) {
+      itineraryLegs.push({
+        origin: itineraryLegs[0].destination,
+        destination: itineraryLegs[0].origin,
+        date: String(returnDate).trim(),
+      });
+    }
   }
-
-  const originCode = String(origin).trim().toUpperCase();
-  const destinationCode = String(destination).trim().toUpperCase();
-
   if (
-    !/^[A-Z]{3}$/.test(originCode) ||
-    !/^[A-Z]{3}$/.test(destinationCode)
-  ) {
-    throw new Error(
-      "Origin and destination must be three-letter IATA airport codes."
-    );
-  }
-
-  if (originCode === destinationCode) {
-    throw new Error(
-      "Origin and destination cannot be the same."
-    );
-  }
-
-  if (!isValidDate(date)) {
-    throw new Error(
-      "Departure date must use YYYY-MM-DD format."
-    );
-  }
-
-  if (isPastDate(date)) {
-    throw new Error(
-      "Departure date cannot be in the past. Ask the customer for a future travel date."
-    );
-  }
-
-  if (
+    !isMultiCity &&
     returnDate &&
-    (!isValidDate(returnDate) || returnDate <= date)
+    returnDate <= date
   ) {
     throw new Error(
-      "Return date must be valid and after departure date."
+      "Return date must be after the departure date."
     );
   }
+
+  // ==========================================
+  // VALIDATE ITINERARY
+  // ==========================================
+
+  for (let index = 0; index < itineraryLegs.length; index++) {
+    const leg = itineraryLegs[index];
+
+    if (!leg.origin || !leg.destination || !leg.date) {
+      throw new Error(
+        `Flight leg ${index + 1} is missing an airport or travel date.`
+      );
+    }
+
+    if (
+      !/^[A-Z]{3}$/.test(leg.origin) ||
+      !/^[A-Z]{3}$/.test(leg.destination)
+    ) {
+      throw new Error(
+        `Flight leg ${index + 1} must use three-letter IATA airport codes.`
+      );
+    }
+
+    if (leg.origin === leg.destination) {
+      throw new Error(
+        `Flight leg ${index + 1} cannot have the same origin and destination.`
+      );
+    }
+
+    if (!isValidDate(leg.date)) {
+      throw new Error(
+        `Flight leg ${index + 1} has an invalid date. Use YYYY-MM-DD.`
+      );
+    }
+
+    if (isPastDate(leg.date)) {
+      throw new Error(
+        `Flight leg ${index + 1} cannot have a travel date in the past.`
+      );
+    }
+
+    if (index > 0) {
+      const previousLeg = itineraryLegs[index - 1];
+
+      if (previousLeg.destination !== leg.origin) {
+        throw new Error(
+          `Flight leg ${index + 1} must depart from the previous leg's destination (${previousLeg.destination}).`
+        );
+      }
+
+      if (leg.date < previousLeg.date) {
+        throw new Error(
+          "Each connecting flight date must be the same as or later than the previous flight date."
+        );
+      }
+    }
+  }
+
+  if (flexibleDates && itineraryLegs.length > 2) {
+    throw new Error(
+      "Travelport flexible-date search supports a maximum of two flight legs."
+    );
+  }
+
+  // ==========================================
+  // VALIDATE PASSENGERS
+  // ==========================================
 
   const adultCount = parsePassengerCount(adults, 1);
   const childCount = parsePassengerCount(children, 0);
@@ -390,6 +462,10 @@ export async function searchTravelportFlights({
     );
   }
 
+  // ==========================================
+  // VALIDATE CABIN
+  // ==========================================
+
   const cabinKey = String(travelClass)
     .replace(/\s/g, "")
     .toLowerCase();
@@ -402,28 +478,51 @@ export async function searchTravelportFlights({
     );
   }
 
-  const searchCriteriaFlight = [
-    {
+  // ==========================================
+  // BUILD TRAVELPORT SEARCH CRITERIA
+  // ==========================================
+
+  const today = getTodayInLagos();
+
+  const searchCriteriaFlight = itineraryLegs.map((leg) => {
+    const criteria = {
       "@type": "SearchCriteriaFlight",
-      departureDate: date,
-      From: { value: originCode },
-      To: { value: destinationCode },
-    },
-  ];
+      departureDate: leg.date,
+      From: { value: leg.origin },
+      To: { value: leg.destination },
+    };
 
-  if (returnDate) {
-    if (!isValidDate(returnDate) || returnDate <= date) {
-      throw new Error(
-        "Return date must be valid and after departure date."
+    if (flexibleDates) {
+      const departureTime = new Date(
+        `${leg.date}T00:00:00.000Z`
+      ).getTime();
+
+      const todayTime = new Date(
+        `${today}T00:00:00.000Z`
+      ).getTime();
+
+      const daysUntilDeparture = Math.floor(
+        (departureTime - todayTime) / 86400000
       );
+
+      const daysBefore = Math.min(
+        3,
+        Math.max(0, daysUntilDeparture - 1)
+      );
+
+      if (daysBefore > 0) {
+        criteria.daysBeforeDeparture = daysBefore;
+      }
+
+      criteria.daysAfterDeparture = 3;
     }
 
-    if (isPastDate(returnDate)) {
-      throw new Error(
-        "Return date cannot be in the past."
-      );
-    }
-  }
+    return criteria;
+  });
+
+  // ==========================================
+  // BUILD SEARCH PAYLOAD
+  // ==========================================
 
   const searchPayload = {
     "@type": "CatalogProductOfferingsQueryRequest",
@@ -431,7 +530,12 @@ export async function searchTravelportFlights({
       "@type": "CatalogProductOfferingsRequestAir",
       contentSourceList: ["GDS"],
       offersPerPage: 50,
-      maxNumberOfUpsellsToReturn: 4,
+      maxNumberOfUpsellsToReturn:
+        itineraryLegs.length >= 4
+          ? 1
+          : itineraryLegs.length === 3
+            ? 2
+            : 4,
       PassengerCriteria: getPassengerCriteria(
         adultCount,
         childCount,
@@ -460,8 +564,12 @@ export async function searchTravelportFlights({
     },
   };
 
-  const endpoint =
-    `${getBaseUrl()}/catalog/search/catalogproductofferings`;
+  // Flexible dates require Travelport Premium Flex authorization.
+  const endpointSuffix = flexibleDates
+    ? "/catalog/search/catalogproductofferings/premiumflex"
+    : "/catalog/search/catalogproductofferings";
+
+  const endpoint = `${getBaseUrl()}${endpointSuffix}`;
 
   const response = await travelportPost(
     endpoint,
@@ -476,6 +584,10 @@ export async function searchTravelportFlights({
     );
   }
 
+  // ==========================================
+  // NORMALIZE RESPONSE
+  // ==========================================
+
   const normalized = normalizeTravelportResponse(response.data);
 
   const { errors, warnings } = getProviderMessages(
@@ -485,7 +597,7 @@ export async function searchTravelportFlights({
   const offers = normalized.offers || [];
 
   console.log(
-    `Travelport returned ${offers.length} fare offers.`
+    `Travelport returned ${offers.length} fare offers for ${itineraryLegs.length} itinerary leg(s).`
   );
 
   return {
@@ -493,10 +605,17 @@ export async function searchTravelportFlights({
       offers.length > 0 && !isNoOffersError(errors),
     provider: "Travelport",
     search: {
-      origin: originCode,
-      destination: destinationCode,
-      departureDate: date,
-      returnDate: returnDate || null,
+      tripType,
+      origin: itineraryLegs[0].origin,
+      destination:
+        itineraryLegs[itineraryLegs.length - 1].destination,
+      departureDate: itineraryLegs[0].date,
+      returnDate:
+        itineraryLegs.length === 2 && !isMultiCity
+          ? itineraryLegs[1].date
+          : null,
+      legs: itineraryLegs,
+      flexibleDates: Boolean(flexibleDates),
       adults: adultCount,
       children: childCount,
       infants: infantCount,
@@ -510,7 +629,9 @@ export async function searchTravelportFlights({
     errors,
     message:
       offers.length === 0 || isNoOffersError(errors)
-        ? "No available flight found. Try modifying the date or route."
+        ? flexibleDates
+          ? "No flexible-date flights were found. Flexible-date access may also need to be activated by Travelport for your PCC."
+          : "No available flight found. Try modifying the date or route."
         : null,
   };
 }

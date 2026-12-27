@@ -1,13 +1,18 @@
+
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  ArrowLeftRight, 
-  Calendar, 
-  Users, 
-  Briefcase, 
-  MapPin, 
-  Search, 
-  ChevronDown 
+import {
+  ArrowLeftRight,
+  Calendar,
+  Users,
+  Briefcase,
+  MapPin,
+  Search,
+  ChevronDown,
+  Plus,
+  Trash2,
+  Sparkles,
+  Plane
 } from "lucide-react";
 
 export default function FlightSearchForm({
@@ -37,217 +42,468 @@ export default function FlightSearchForm({
   setSelectedOriginName,
   setSelectedDestName,
   handleSearch,
-  loading
+  loading,
+  legs = [],
+  setLegs = () => {},
+  flexibleDates = false,
+  setFlexibleDates = () => {}
 }) {
   const totalPassengersCount = adults + children + infants;
+  const today = new Date().toISOString().split("T")[0];
+
+  const fieldClass =
+    "min-w-0 rounded-xl border border-white/20 bg-white/10 px-3 py-3 transition hover:border-orange-400/70 focus-within:border-orange-400";
+
+  const labelClass =
+    "block text-[9px] font-bold text-white/55 uppercase tracking-widest mb-1.5";
+
+  const inputClass =
+    "w-full min-w-0 bg-transparent text-white text-sm font-semibold outline-none placeholder:text-white/50";
+
+  const updateLeg = (index, field, value) => {
+    setLegs(prev =>
+      prev.map((leg, i) =>
+        i === index ? { ...leg, [field]: value } : leg
+      )
+    );
+  };
+
+  const addLeg = () => {
+    if (legs.length >= 5) return;
+
+    const previous = legs[legs.length - 1];
+
+    setLegs([
+      ...legs,
+      {
+        origin: previous?.destination || "",
+        destination: "",
+        date: previous?.date || ""
+      }
+    ]);
+  };
+
+  const removeLeg = index => {
+    setLegs(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const changeTripType = type => {
+    setTripType(type);
+
+    if (type === "multicity") {
+      setLegs([
+        {
+          origin: origin || "",
+          destination: destination || "",
+          date: date || ""
+        },
+        {
+          origin: destination || "",
+          destination: "",
+          date: ""
+        }
+      ]);
+    }
+  };
 
   return (
-    <div className="bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 md:p-8 relative overflow-hidden">
-      <div className="absolute top-0 left-0 right-0 h-1.5 bg-linear-to-r from-blue-600 via-indigo-600 to-orange-500" />
-      
-      <form onSubmit={handleSearch} className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-6 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl">
-            <button 
-              type="button" 
-              onClick={() => setTripType("oneway")}
-              className={`px-4 py-2 text-xs font-black rounded-lg transition ${tripType === "oneway" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-            >
-              One-Way
-            </button>
-            <button 
-              type="button" 
-              onClick={() => setTripType("return")}
-              className={`px-4 py-2 text-xs font-black rounded-lg transition ${tripType === "return" ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-            >
-              Round-Trip
-            </button>
+    <div className="relative w-full rounded-2xl bg-gray-950/75 backdrop-blur-2xl border border-white/20 shadow-2xl">
+
+      <form onSubmit={handleSearch} className="p-3 sm:p-4 md:p-5 space-y-5">
+
+        {/* TOP CONTROLS */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-white">
+              Find your next flight
+            </h2>
+            <p className="text-xs text-white/50 mt-1">
+              Search flights from destinations around the world.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowPaxDropdown(!showPaxDropdown)}
-                className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-blue-600 bg-slate-50 hover:bg-slate-100 px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-sm transition"
-              >
-                <Users className="w-4 h-4 text-blue-600" />
-                <span>
-                  {totalPassengersCount} Traveler{totalPassengersCount > 1 ? "s" : ""} ({adults}A{children > 0 ? `, ${children}C` : ""}{infants > 0 ? `, ${infants}I` : ""})
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showPaxDropdown ? "rotate-180" : ""}`} />
-              </button>
-
-              <AnimatePresence>
-                {showPaxDropdown && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => setShowPaxDropdown(false)} />
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 10 }}
-                      className="absolute right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 p-4 w-64 z-20 space-y-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-black text-slate-900">Adults</p>
-                          <p className="text-[10px] text-slate-400">Age 12+</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button type="button" disabled={adults <= 1} onClick={() => setAdults(adults - 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200 disabled:opacity-40">-</button>
-                          <span className="text-sm font-black text-slate-800 w-4 text-center">{adults}</span>
-                          <button type="button" onClick={() => setAdults(adults + 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200">+</button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-black text-slate-900">Children</p>
-                          <p className="text-[10px] text-slate-400">Age 2-11</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button type="button" disabled={children <= 0} onClick={() => setChildren(children - 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200 disabled:opacity-40">-</button>
-                          <span className="text-sm font-black text-slate-800 w-4 text-center">{children}</span>
-                          <button type="button" onClick={() => setChildren(children + 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200">+</button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-xs font-black text-slate-900">Infants</p>
-                          <p className="text-[10px] text-slate-400">Under 2</p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <button type="button" disabled={infants <= 0} onClick={() => setInfants(infants - 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200 disabled:opacity-40">-</button>
-                          <span className="text-sm font-black text-slate-800 w-4 text-center">{infants}</span>
-                          <button type="button" onClick={() => setInfants(infants + 1)} className="w-7 h-7 bg-slate-100 rounded-lg font-black text-center border border-slate-200">+</button>
-                        </div>
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100 flex justify-end">
-                        <button type="button" onClick={() => setShowPaxDropdown(false)} className="px-3.5 py-1.5 bg-blue-600 text-white font-bold text-[11px] rounded-lg">Apply</button>
-                      </div>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
-              <Briefcase className="w-4 h-4 text-slate-500" />
-              <select
-                value={travelClass}
-                onChange={(e) => setTravelClass(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-700 border-none focus:outline-none cursor-pointer"
-              >
-                <option value="ECONOMY">Economy Cabin</option>
-                <option value="PREMIUM_ECONOMY">Premium Economy</option>
-                <option value="BUSINESS">Business Class</option>
-                <option value="FIRST">First Class Luxury</option>
-              </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap bg-white/10 border border-white/10 p-1 rounded-xl">
+              {[
+                ["oneway", "One Way"],
+                ["return", "Round Trip"],
+                ["multicity", "Multi City"]
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => changeTripType(value)}
+                  className={`px-3 py-2 text-xs font-bold rounded-lg transition ${
+                    tripType === value
+                      ? "bg-orange-500 text-white shadow-lg"
+                      : "text-white/65 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
+
         </div>
 
-        {/* FLIGHT STATIONS & DATES SELECTOR GRIDS */}
-        <div className={`grid grid-cols-1 ${tripType === "return" ? "lg:grid-cols-12" : "lg:grid-cols-11"} gap-4 items-center`}>
-          <div 
-            onClick={() => setActiveModal("origin")}
-            className={`${tripType === "return" ? "lg:col-span-3" : "lg:col-span-4"} border border-slate-200 rounded-2xl p-4 cursor-pointer hover:border-blue-500 transition bg-slate-50/70 relative group`}
-          >
-            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">Departure From</label>
-            <div className="flex items-center gap-3">
-              <MapPin className="w-5 h-5 text-blue-600 shrink-0 group-hover:scale-110 transition" />
-              <div>
-                <div className="text-xl font-black text-slate-900 tracking-tight">
-                  {origin || "Select Airport"}
-                </div>
-                <div className="text-xs font-bold text-slate-400 truncate max-w-[180px]">
-                  {selectedOriginName || "Where are you flying from?"}
-                </div>
-              </div>
-            </div>
-          </div>
+        {/* PASSENGERS AND CLASS */}
+        <div className="flex flex-wrap items-center gap-3">
 
-          <div className="flex justify-center lg:col-span-1">
-            <button 
-              type="button" 
-              onClick={(e) => {
-                e.stopPropagation();
-                const tempCode = origin;
-                const tempName = selectedOriginName;
-                setOrigin(destination);
-                setSelectedOriginName(selectedDestName);
-                setDestination(tempCode);
-                setSelectedDestName(tempName);
-              }}
-              className="w-10 h-10 rounded-full border border-slate-200 shadow-md bg-white hover:bg-slate-50 flex items-center justify-center text-blue-600 transition transform active:rotate-180 hover:scale-105"
-              title="Swap Origin & Destination"
+          <div className="relative">
+
+            <button
+              type="button"
+              onClick={() => setShowPaxDropdown(!showPaxDropdown)}
+              className="flex items-center gap-2 px-3 py-3 rounded-xl bg-white/10 border border-white/20 text-xs font-bold text-white hover:border-orange-400/70 transition"
             >
-              <ArrowLeftRight className="w-4 h-4" />
+              <Users className="w-4 h-4 text-orange-400" />
+              {totalPassengersCount} Traveler{totalPassengersCount !== 1 ? "s" : ""}
+              <ChevronDown className="w-3.5 h-3.5 text-white/60" />
             </button>
+
+            <AnimatePresence>
+              {showPaxDropdown && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setShowPaxDropdown(false)}
+                  />
+
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    className="absolute left-0 top-full mt-2 bg-gray-950 border border-white/20 rounded-2xl shadow-2xl p-5 w-72 z-40 space-y-5"
+                  >
+                    {[
+                      ["Adults", "Age 12+", adults, setAdults, 1],
+                      ["Children", "Age 2–11", children, setChildren, 0],
+                      ["Infants", "Under 2", infants, setInfants, 0]
+                    ].map(([label, description, value, setter, minimum]) => (
+                      <div key={label} className="flex justify-between items-center">
+                        <div>
+                          <p className="text-sm font-bold text-white">{label}</p>
+                          <p className="text-xs text-white/45">{description}</p>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            disabled={value <= minimum}
+                            onClick={() => setter(Math.max(minimum, value - 1))}
+                            className="w-8 h-8 rounded-lg bg-white/10 text-white font-bold disabled:opacity-30 hover:bg-white/20"
+                          >
+                            −
+                          </button>
+
+                          <span className="font-black text-white w-4 text-center">
+                            {value}
+                          </span>
+
+                          <button
+                            type="button"
+                            disabled={totalPassengersCount >= 9}
+                            onClick={() => setter(value + 1)}
+                            className="w-8 h-8 rounded-lg bg-white/10 text-white font-bold disabled:opacity-30 hover:bg-white/20"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPaxDropdown(false)}
+                      className="w-full py-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition"
+                    >
+                      Apply
+                    </button>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
 
-          <div
-            onClick={() => setActiveModal("destination")}
-            className={`${tripType === "return" ? "lg:col-span-3" : "lg:col-span-4"} border border-slate-200 rounded-2xl p-4 cursor-pointer hover:border-blue-500 transition bg-slate-50/70 relative group`}
-          >
-            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">Destination To</label>
-            <div className="flex items-center gap-3">
-              <MapPin className="w-5 h-5 text-indigo-600 shrink-0 group-hover:scale-110 transition" />
-              <div>
-                <div className="text-xl font-black text-slate-900 tracking-tight">
-                  {destination || "Select Airport"}
-                </div>
-                <div className="text-xs font-bold text-slate-400 truncate max-w-[180px]">
-                  {selectedDestName || "Where are you going?"}
+          <div className="flex items-center gap-2 px-3 py-3 rounded-xl bg-white/10 border border-white/20">
+            <Briefcase className="w-4 h-4 text-orange-400" />
+            <select
+              value={travelClass}
+              onChange={e => setTravelClass(e.target.value)}
+              className="bg-transparent text-xs font-bold text-white outline-none"
+            >
+              <option className="bg-gray-950" value="ECONOMY">Economy</option>
+              <option className="bg-gray-950" value="PREMIUM_ECONOMY">Premium Economy</option>
+              <option className="bg-gray-950" value="BUSINESS">Business Class</option>
+              <option className="bg-gray-950" value="FIRST">First Class</option>
+            </select>
+          </div>
+
+        </div>
+
+        {/* ONE WAY / RETURN SEARCH */}
+        {tripType !== "multicity" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-stretch">
+
+            {/* ORIGIN */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveModal("origin")}
+              onKeyDown={e => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActiveModal("origin");
+                }
+              }}
+              className={`${fieldClass} cursor-pointer lg:col-span-3`}
+            >
+              <label className={labelClass}>From</label>
+              <div className="flex items-center gap-3">
+                <MapPin className="text-orange-400 w-5 h-5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-lg sm:text-xl font-black text-white">
+                    {origin || "Select Airport"}
+                  </p>
+                  <p className="text-xs text-white/45 truncate">
+                    {selectedOriginName || "Departure airport"}
+                  </p>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className={`${tripType === "return" ? "lg:col-span-2" : "lg:col-span-3"} border border-slate-200 rounded-2xl p-4 bg-slate-50/70`}>
-            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">Departure Date</label>
-            <div className="flex items-center gap-2 relative">
-              <Calendar className="w-4 h-4 text-purple-600 shrink-0 pointer-events-none" />
-              <input 
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-transparent text-slate-900 font-black text-xs border-none focus:outline-none cursor-pointer"
-              />
+            {/* SWAP */}
+            <div className="hidden lg:flex justify-center items-center lg:col-span-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const oldOrigin = origin;
+                  const oldName = selectedOriginName;
+
+                  setOrigin(destination);
+                  setSelectedOriginName(selectedDestName);
+                  setDestination(oldOrigin);
+                  setSelectedDestName(oldName);
+                }}
+                className="w-10 h-10 rounded-full bg-white/10 border border-white/20 text-orange-400 hover:bg-orange-500 hover:text-white transition"
+              >
+                <ArrowLeftRight className="w-4 h-4 mx-auto" />
+              </button>
             </div>
-          </div>
 
-          {tripType === "return" && (
-            <div className="lg:col-span-2 border border-blue-200 rounded-2xl p-4 bg-blue-50/50">
-              <label className="block text-[10px] font-black uppercase text-blue-600 mb-1">Return Date</label>
-              <div className="flex items-center gap-2 relative">
-                <Calendar className="w-4 h-4 text-blue-600 shrink-0 pointer-events-none" />
-                <input 
+            {/* DESTINATION */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => setActiveModal("destination")}
+              onKeyDown={e => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActiveModal("destination");
+                }
+              }}
+              className={`${fieldClass} cursor-pointer lg:col-span-3`}
+            >
+              <label className={labelClass}>To</label>
+              <div className="flex items-center gap-3">
+                <MapPin className="text-orange-400 w-5 h-5 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-lg sm:text-xl font-black text-white">
+                    {destination || "Select Airport"}
+                  </p>
+                  <p className="text-xs text-white/45 truncate">
+                    {selectedDestName || "Arrival airport"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* DEPARTURE DATE */}
+            <div className={`${fieldClass} lg:col-span-2`}>
+              <label className={labelClass}>Departure</label>
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-orange-400 shrink-0" />
+                <input
                   type="date"
-                  required={tripType === "return"}
-                  min={date || undefined}
-                  value={returnDate}
-                  onChange={(e) => setReturnDate(e.target.value)}
-                  className="w-full bg-transparent text-slate-900 font-black text-xs border-none focus:outline-none cursor-pointer"
+                  required
+                  min={today}
+                  value={date}
+                  onChange={e => {
+                    const nextDate = e.target.value;
+                    setDate(nextDate);
+
+                    if (returnDate && returnDate < nextDate) {
+                      setReturnDate("");
+                    }
+                  }}
+                  className={inputClass}
                 />
               </div>
             </div>
-          )}
-        </div>
 
-        <div className="flex justify-end pt-2">
+            {/* RETURN DATE */}
+            {tripType === "return" && (
+              <div className={`${fieldClass} lg:col-span-3`}>
+                <label className={labelClass}>Return</label>
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-orange-400 shrink-0" />
+                  <input
+                    type="date"
+                    required
+                    min={date || today}
+                    value={returnDate}
+                    onChange={e => setReturnDate(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+            )}
+
+          </div>
+        )}
+
+        {/* MULTI-CITY SEARCH */}
+        {tripType === "multicity" && (
+          <div className="space-y-4">
+
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-black text-white">Your flight itinerary</h3>
+                <p className="text-xs text-white/45 mt-1">
+                  Add up to five flight legs.
+                </p>
+              </div>
+
+              <span className="text-xs font-bold text-orange-400">
+                {legs.length}/5 legs
+              </span>
+            </div>
+
+            {legs.map((leg, index) => (
+              <div
+                key={index}
+                className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3 sm:p-4 rounded-2xl bg-white/5 border border-white/15"
+              >
+                <div className="md:col-span-1 flex items-center">
+                  <span className="w-8 h-8 flex items-center justify-center rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-400 font-black text-xs">
+                    {index + 1}
+                  </span>
+                </div>
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setActiveModal(`leg-origin-${index}`)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setActiveModal(`leg-origin-${index}`);
+                    }
+                  }}
+                  className="md:col-span-3 p-3 rounded-xl bg-white/10 border border-white/15 cursor-pointer hover:border-orange-400/70"
+                >
+                  <label className={labelClass}>From</label>
+                  <p className="font-black text-white mt-1">
+                    {leg.origin || "Select airport"}
+                  </p>
+                </div>
+
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setActiveModal(`leg-destination-${index}`)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setActiveModal(`leg-destination-${index}`);
+                    }
+                  }}
+                  className="md:col-span-3 p-3 rounded-xl bg-white/10 border border-white/15 cursor-pointer hover:border-orange-400/70"
+                >
+                  <label className={labelClass}>To</label>
+                  <p className="font-black text-white mt-1">
+                    {leg.destination || "Select airport"}
+                  </p>
+                </div>
+
+                <div className="md:col-span-3 p-3 rounded-xl bg-white/10 border border-white/15">
+                  <label className={labelClass}>Departure date</label>
+                  <input
+                    type="date"
+                    min={index === 0 ? today : legs[index - 1]?.date || today}
+                    required
+                    value={leg.date}
+                    onChange={e => updateLeg(index, "date", e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="md:col-span-2 flex items-center justify-end">
+                  {legs.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => removeLeg(index)}
+                      className="p-3 rounded-xl text-red-400 hover:bg-red-500/10 transition"
+                      title="Remove leg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              disabled={legs.length >= 5}
+              onClick={addLeg}
+              className="flex items-center gap-2 text-sm font-bold text-orange-400 hover:text-orange-300 disabled:opacity-40"
+            >
+              <Plus className="w-4 h-4" />
+              Add another flight
+            </button>
+
+          </div>
+        )}
+
+        {/* FLEXIBLE DATES */}
+        {tripType !== "multicity" && (
+          <label className="flex items-center gap-3 cursor-pointer w-fit group">
+            <input
+              type="checkbox"
+              checked={flexibleDates}
+              onChange={e => setFlexibleDates(e.target.checked)}
+              className="w-4 h-4 accent-orange-500"
+            />
+            <Sparkles className="w-4 h-4 text-orange-400" />
+            <span className="text-xs font-bold text-white/75 group-hover:text-white">
+              My dates are flexible
+            </span>
+            <span className="text-[10px] text-white/40">±3 days</span>
+          </label>
+        )}
+
+        {/* SEARCH BUTTON */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-white/15">
+
+          <p className="text-xs text-white/50">
+            <Plane className="inline w-4 h-4 mr-1 text-orange-400" />
+            Search available flights with ViewTrip.
+          </p>
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto px-10 py-4 bg-linear-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl transition transform active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-sm shadow-lg shadow-orange-500/20 flex items-center justify-center gap-3 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Search className="w-4 h-4" />
-            {loading ? "Searching Live GDS..." : "Search Flight Offers"}
+            {loading ? "Searching flights..." : "Search Flights"}
           </button>
+
         </div>
+
       </form>
     </div>
   );

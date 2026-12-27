@@ -10,6 +10,48 @@ import {
 
 const router = express.Router();
 
+const parseSearchLegs = (value) => {
+  if (!value) return [];
+
+  if (Array.isArray(value)) return value;
+
+  if (typeof value !== "string") {
+    throw new Error("Invalid multi-city flight legs.");
+  }
+
+  try {
+    const parsed = JSON.parse(value);
+
+    if (!Array.isArray(parsed)) {
+      throw new Error();
+    }
+
+    return parsed;
+  } catch {
+    throw new Error(
+      "Invalid flight legs. The legs parameter must contain a valid JSON array."
+    );
+  }
+};
+
+const parseBoolean = (value) => {
+  if (value === true || value === "true" || value === "1") {
+    return true;
+  }
+
+  if (
+    value === false ||
+    value === "false" ||
+    value === "0" ||
+    value == null ||
+    value === ""
+  ) {
+    return false;
+  }
+
+  throw new Error("Invalid flexibleDates value.");
+};
+
 // ==========================================
 // SEARCH FLIGHTS
 // GET /api/flight-offers
@@ -22,17 +64,35 @@ router.get("/flight-offers", async (req, res) => {
       destination,
       date,
       returnDate,
+      tripType = "oneway",
+      legs: rawLegs,
+      flexibleDates: rawFlexibleDates,
       adults = "1",
       children = "0",
       infants = "0",
       travelClass = "Economy",
     } = req.query;
 
+    const normalizedTripType = String(tripType).toLowerCase();
+
+    if (!["oneway", "return", "multicity"].includes(normalizedTripType)) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid trip type.",
+      });
+    }
+
+    const legs = parseSearchLegs(rawLegs);
+    const flexibleDates = parseBoolean(rawFlexibleDates);
+
     console.log("Travelport search request:", {
       origin,
       destination,
       date,
       returnDate,
+      tripType: normalizedTripType,
+      legs,
+      flexibleDates,
       adults,
       children,
       infants,
@@ -44,6 +104,9 @@ router.get("/flight-offers", async (req, res) => {
       destination,
       date,
       returnDate: returnDate || null,
+      tripType: normalizedTripType,
+      legs,
+      flexibleDates,
       adults,
       children,
       infants,

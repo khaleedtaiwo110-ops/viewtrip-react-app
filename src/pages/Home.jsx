@@ -17,6 +17,7 @@ import {
   Search,
   Minus,
   Plus,
+  X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import HomeTrendingHotels from "../componentss/HomeTrendingHotels";
@@ -51,6 +52,12 @@ export default function Home() {
     destinationLabel: "",
   });
 
+  // MULTI-CITY FLIGHT LEGS
+  const [multiCityLegs, setMultiCityLegs] = useState([
+    { origin: "", destination: "", date: "" },
+    { origin: "", destination: "", date: "" },
+  ]);
+
   const [hotelForm, setHotelForm] = useState({
     destination: "",
     checkInDate: "",
@@ -66,6 +73,10 @@ export default function Home() {
 
   const today = new Date().toISOString().split("T")[0];
 
+  // ==========================================
+  // PASSENGERS
+  // ==========================================
+
   const updatePassenger = (type, amount) => {
     setFlightForm((prev) => ({
       ...prev,
@@ -79,6 +90,49 @@ export default function Home() {
     }));
   };
 
+  // ==========================================
+  // MULTI-CITY FUNCTIONS
+  // ==========================================
+
+  const updateMultiCityLeg = (index, field, value) => {
+    setMultiCityLegs((prev) =>
+      prev.map((leg, i) =>
+        i === index
+          ? { ...leg, [field]: value }
+          : leg
+      )
+    );
+  };
+
+  const addMultiCityLeg = () => {
+    if (multiCityLegs.length >= 6) return;
+
+    setMultiCityLegs((prev) => {
+      const lastLeg = prev[prev.length - 1];
+
+      return [
+        ...prev,
+        {
+          origin: lastLeg.destination || "",
+          destination: "",
+          date: lastLeg.date || "",
+        },
+      ];
+    });
+  };
+
+  const removeMultiCityLeg = (index) => {
+    if (multiCityLegs.length <= 2) return;
+
+    setMultiCityLegs((prev) =>
+      prev.filter((_, i) => i !== index)
+    );
+  };
+
+  // ==========================================
+  // SWAP AIRPORTS
+  // ==========================================
+
   const handleSwapAirports = () => {
     setFlightForm((prev) => ({
       ...prev,
@@ -89,18 +143,92 @@ export default function Home() {
     }));
   };
 
+  // ==========================================
+  // FLIGHT SEARCH
+  // ==========================================
+
   const handleFlightSearch = () => {
+    const { passengers, travelClass } = flightForm;
+
+    if (tripType === "multicity") {
+      if (multiCityLegs.length < 2 || multiCityLegs.length > 6) {
+        alert("Multi-city requires between 2 and 6 flight legs.");
+        return;
+      }
+
+      for (let i = 0; i < multiCityLegs.length; i++) {
+        const leg = multiCityLegs[i];
+
+        if (!leg.origin || !leg.destination || !leg.date) {
+          alert(`Please complete all fields for flight ${i + 1}.`);
+          return;
+        }
+
+        if (
+          !/^[A-Z]{3}$/i.test(leg.origin) ||
+          !/^[A-Z]{3}$/i.test(leg.destination)
+        ) {
+          alert(`Please select valid airports for flight ${i + 1}.`);
+          return;
+        }
+
+        if (leg.origin.toUpperCase() === leg.destination.toUpperCase()) {
+          alert(`Flight ${i + 1} cannot have the same departure and arrival airport.`);
+          return;
+        }
+
+        if (leg.date < today) {
+          alert(`Flight ${i + 1} cannot have a past departure date.`);
+          return;
+        }
+
+        if (i > 0) {
+          const previousLeg = multiCityLegs[i - 1];
+
+          if (
+            leg.origin.toUpperCase() !==
+            previousLeg.destination.toUpperCase()
+          ) {
+            alert(
+              `Flight ${i + 1} must depart from the previous flight's arrival airport.`
+            );
+            return;
+          }
+
+          if (leg.date < previousLeg.date) {
+            alert(`Flight ${i + 1} cannot be earlier than the previous flight.`);
+            return;
+          }
+        }
+      }
+
+      navigate("/flight-offers", {
+        state: {
+          tripType: "multicity",
+          legs: multiCityLegs.map((leg) => ({
+            origin: leg.origin.toUpperCase().trim(),
+            destination: leg.destination.toUpperCase().trim(),
+            date: leg.date,
+          })),
+          adults: passengers.adults,
+          children: passengers.children,
+          infants: passengers.infants,
+          travelClass,
+        },
+      });
+
+      return;
+    }
+
     const {
       origin,
       destination,
       date,
       returnDate,
-      passengers,
-      travelClass,
     } = flightForm;
 
     if (!origin || !destination || !date) {
-      alert("Please fill in all flight fields");
+      alert("Please fill in all flight fields.");
       return;
     }
 
@@ -109,9 +237,21 @@ export default function Home() {
       return;
     }
 
-    if (tripType === "round" && returnDate && returnDate < date) {
-      alert("Return date cannot be before departure date.");
+    if (date < today) {
+      alert("Departure date cannot be in the past.");
       return;
+    }
+
+    if (tripType === "round") {
+      if (!returnDate) {
+        alert("Please select a return date.");
+        return;
+      }
+
+      if (returnDate <= date) {
+        alert("Return date must be after departure date.");
+        return;
+      }
     }
 
     navigate("/flight-offers", {
@@ -124,16 +264,25 @@ export default function Home() {
         children: passengers.children,
         infants: passengers.infants,
         travelClass,
-        tripType: tripType === "round" ? "ROUNDTRIP" : "ONEWAY",
+        tripType: tripType === "round" ? "return" : "oneway",
       },
     });
   };
+
+  // ==========================================
+  // HOTEL SEARCH
+  // ==========================================
 
   const handleHotelSearch = async () => {
     const { destination, checkInDate, checkOutDate, guests } = hotelForm;
 
     if (!destination || !checkInDate || !checkOutDate) {
-      alert("Please fill in all hotel fields");
+      alert("Please fill in all hotel fields.");
+      return;
+    }
+
+    if (checkInDate < today) {
+      alert("Check-in date cannot be in the past.");
       return;
     }
 
@@ -185,6 +334,10 @@ export default function Home() {
     }
   };
 
+  // ==========================================
+  // STYLES
+  // ==========================================
+
   const inputClass =
     "w-full min-w-0 bg-transparent text-white text-sm font-semibold outline-none placeholder:text-white/50";
 
@@ -201,16 +354,21 @@ export default function Home() {
         : "text-white/75 hover:bg-white/10 hover:text-white"
     }`;
 
+  // ==========================================
+  // RENDER
+  // ==========================================
+
   return (
     <>
       {loading && <AirplaneLoader />}
 
       <div className="flex flex-col w-full">
+
         {/* HERO */}
 
         <section className="relative isolate w-full min-h-[760px] lg:min-h-[100svh] flex flex-col justify-center overflow-hidden bg-gray-950 text-white">
 
-          {/* FULL AIRPLANE + MOUNTAIN SUNSET BACKGROUND */}
+          {/* BACKGROUND */}
 
           <div
             className="absolute inset-0 -z-20 bg-cover bg-center"
@@ -219,8 +377,6 @@ export default function Home() {
               backgroundPosition: "center 45%",
             }}
           />
-
-          {/* DARK OVERLAY FOR READABILITY */}
 
           <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/45 via-black/40 to-black/75" />
           <div className="absolute inset-0 -z-10 bg-black/15" />
@@ -263,18 +419,9 @@ export default function Home() {
               className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mb-5"
             >
               {[
-                {
-                  icon: <Plane size={15} />,
-                  title: "Flight Booking",
-                },
-                {
-                  icon: <Headphones size={15} />,
-                  title: "Human Support",
-                },
-                {
-                  icon: <ShieldCheck size={15} />,
-                  title: "IATA Accredited",
-                },
+                { icon: <Plane size={15} />, title: "Flight Booking" },
+                { icon: <Headphones size={15} />, title: "Human Support" },
+                { icon: <ShieldCheck size={15} />, title: "IATA Accredited" },
               ].map((item, index) => (
                 <div
                   key={index}
@@ -292,6 +439,7 @@ export default function Home() {
 
             <div className="flex justify-center mb-3">
               <div className="flex items-center gap-1 p-1 rounded-full bg-black/55 backdrop-blur-xl border border-white/20 shadow-xl">
+
                 <button
                   onClick={() => setTab("flights")}
                   className={tabClass(tab === "flights")}
@@ -315,6 +463,7 @@ export default function Home() {
                   <Compass size={15} />
                   Tours
                 </button>
+
               </div>
             </div>
 
@@ -326,161 +475,303 @@ export default function Home() {
               transition={{ delay: 0.25, duration: 0.6 }}
               className="w-full max-w-6xl mx-auto bg-gray-950/75 backdrop-blur-2xl border border-white/20 rounded-2xl p-3 sm:p-4 md:p-5 shadow-2xl"
             >
+
               {tab === "flights" ? (
+
                 <div className="space-y-3">
 
                   {/* TRIP TYPE */}
 
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex gap-1 p-1 rounded-full bg-white/10 border border-white/10">
-                      <button
-                        type="button"
-                        onClick={() => setTripType("oneway")}
-                        className={`px-4 py-2 rounded-full text-[11px] font-bold transition ${
-                          tripType === "oneway"
-                            ? "bg-orange-500 text-white"
-                            : "text-white/70 hover:text-white"
-                        }`}
-                      >
-                        One-way
-                      </button>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
 
-                      <button
-                        type="button"
-                        onClick={() => setTripType("round")}
-                        className={`px-4 py-2 rounded-full text-[11px] font-bold transition ${
-                          tripType === "round"
-                            ? "bg-orange-500 text-white"
-                            : "text-white/70 hover:text-white"
-                        }`}
-                      >
-                        Return trip
-                      </button>
+                    <div className="flex flex-wrap gap-1 p-1 rounded-full bg-white/10 border border-white/10">
+
+                      {[
+                        { id: "oneway", label: "One-way" },
+                        { id: "round", label: "Return trip" },
+                        { id: "multicity", label: "Multi-city" },
+                      ].map((type) => (
+                        <button
+                          key={type.id}
+                          type="button"
+                          onClick={() => setTripType(type.id)}
+                          className={`px-3 sm:px-4 py-2 rounded-full text-[11px] font-bold transition ${
+                            tripType === type.id
+                              ? "bg-orange-500 text-white"
+                              : "text-white/70 hover:text-white"
+                          }`}
+                        >
+                          {type.label}
+                        </button>
+                      ))}
+
                     </div>
 
                     <span className="hidden sm:block text-[11px] text-white/50">
                       Where would you like to go?
                     </span>
+
                   </div>
 
-                  {/* AIRPORTS, DATES AND PASSENGERS */}
+                  {/* FLIGHT SEARCH GRID */}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-2.5">
 
-                    {/* AIRPORT SELECTORS */}
+                    {/* MULTI-CITY OR NORMAL AIRPORTS */}
 
-                    <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 relative">
-                      <div className={fieldClass}>
-                        <label className={labelClass}>From</label>
+                    {tripType === "multicity" ? (
 
-                        <AirportSelector
-                          label="DEPARTURE"
-                          value={flightForm.origin}
-                          placeholder="Select city"
-                          onChange={(iata, labelText) =>
-                            setFlightForm((prev) => ({
-                              ...prev,
-                              origin: iata,
-                              originLabel: labelText,
-                            }))
-                          }
-                          airportsUrl="/airports.json"
-                        />
+                      <div className="lg:col-span-9 space-y-3">
 
-                        <p className="text-[9px] text-white/45 mt-1 truncate">
-                          {flightForm.originLabel || "Departure airport"}
+                        {multiCityLegs.map((leg, index) => (
+
+                          <div
+                            key={index}
+                            className="relative grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl border border-white/15 bg-white/5"
+                          >
+
+                            <div className="sm:col-span-3 flex items-center justify-between">
+
+                              <span className="text-[10px] font-extrabold uppercase tracking-widest text-orange-400">
+                                <Plane size={12} className="inline mr-1" />
+                                Flight {index + 1}
+                              </span>
+
+                              {multiCityLegs.length > 2 && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeMultiCityLeg(index)}
+                                  className="flex items-center gap-1 text-red-400 hover:text-red-300 text-xs font-bold"
+                                >
+                                  <X size={13} />
+                                  Remove
+                                </button>
+                              )}
+
+                            </div>
+
+                            {/* FROM */}
+
+                            <div className={fieldClass}>
+                              <label className={labelClass}>From</label>
+
+                              <AirportSelector
+                                label="DEPARTURE"
+                                value={leg.origin}
+                                placeholder="Select city"
+                                onChange={(iata) =>
+                                  updateMultiCityLeg(index, "origin", iata)
+                                }
+                                airportsUrl="/airports.json"
+                              />
+                            </div>
+
+                            {/* TO */}
+
+                            <div className={fieldClass}>
+                              <label className={labelClass}>To</label>
+
+                              <AirportSelector
+                                label="ARRIVAL"
+                                value={leg.destination}
+                                placeholder="Select city"
+                                onChange={(iata) =>
+                                  updateMultiCityLeg(index, "destination", iata)
+                                }
+                                airportsUrl="/airports.json"
+                              />
+                            </div>
+
+                            {/* DATE */}
+
+                            <div className={fieldClass}>
+                              <label className={labelClass}>
+                                Departure date
+                              </label>
+
+                              <div className="flex items-center gap-2">
+                                <Calendar
+                                  size={15}
+                                  className="text-orange-400 shrink-0"
+                                />
+
+                                <input
+                                  type="date"
+                                  value={leg.date}
+                                  min={
+                                    index > 0
+                                      ? multiCityLegs[index - 1].date || today
+                                      : today
+                                  }
+                                  onChange={(e) =>
+                                    updateMultiCityLeg(
+                                      index,
+                                      "date",
+                                      e.target.value
+                                    )
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+                            </div>
+
+                          </div>
+
+                        ))}
+
+                        {/* ADD CITY */}
+
+                        {multiCityLegs.length < 6 && (
+                          <button
+                            type="button"
+                            onClick={addMultiCityLeg}
+                            className="flex items-center justify-center gap-2 w-full py-3 rounded-xl border border-dashed border-orange-400/50 text-orange-400 hover:bg-orange-500/10 hover:border-orange-400 transition text-xs font-extrabold"
+                          >
+                            <Plus size={15} />
+                            Add Another City
+                          </button>
+                        )}
+
+                        <p className="text-[10px] text-white/45">
+                          Add between 2 and 6 flight segments. Each flight
+                          must connect to the previous destination.
                         </p>
+
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={handleSwapAirports}
-                        title="Swap airports"
-                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-orange-500 border-[3px] border-gray-950 text-white flex items-center justify-center shadow-lg hover:bg-orange-600 transition"
-                      >
-                        <ArrowLeftRight size={13} />
-                      </button>
+                    ) : (
 
-                      <div className={fieldClass}>
-                        <label className={labelClass}>To</label>
+                      <>
 
-                        <AirportSelector
-                          label="ARRIVAL"
-                          value={flightForm.destination}
-                          placeholder="Select city"
-                          onChange={(iata, labelText) =>
-                            setFlightForm((prev) => ({
-                              ...prev,
-                              destination: iata,
-                              destinationLabel: labelText,
-                            }))
-                          }
-                          airportsUrl="/airports.json"
-                        />
+                        {/* NORMAL AIRPORT SELECTORS */}
 
-                        <p className="text-[9px] text-white/45 mt-1 truncate">
-                          {flightForm.destinationLabel || "Arrival airport"}
-                        </p>
-                      </div>
-                    </div>
+                        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 relative">
 
-                    {/* DEPARTURE AND RETURN DATES */}
+                          <div className={fieldClass}>
+                            <label className={labelClass}>From</label>
 
-                    <div
-                      className={`lg:col-span-4 grid ${
-                        tripType === "round"
-                          ? "grid-cols-2"
-                          : "grid-cols-1"
-                      } gap-2.5`}
-                    >
-                      <div className={fieldClass}>
-                        <label className={labelClass}>Departure</label>
-
-                        <div className="flex items-center gap-2">
-                          <Calendar size={15} className="text-orange-400 shrink-0" />
-
-                          <input
-                            type="date"
-                            value={flightForm.date}
-                            min={today}
-                            onChange={(e) =>
-                              setFlightForm((prev) => ({
-                                ...prev,
-                                date: e.target.value,
-                              }))
-                            }
-                            className={inputClass}
-                          />
-                        </div>
-                      </div>
-
-                      {tripType === "round" && (
-                        <div className={fieldClass}>
-                          <label className={labelClass}>Return</label>
-
-                          <div className="flex items-center gap-2">
-                            <Calendar size={15} className="text-orange-400 shrink-0" />
-
-                            <input
-                              type="date"
-                              value={flightForm.returnDate}
-                              min={flightForm.date || today}
-                              onChange={(e) =>
+                            <AirportSelector
+                              label="DEPARTURE"
+                              value={flightForm.origin}
+                              placeholder="Select city"
+                              onChange={(iata, labelText) =>
                                 setFlightForm((prev) => ({
                                   ...prev,
-                                  returnDate: e.target.value,
+                                  origin: iata,
+                                  originLabel: labelText,
                                 }))
                               }
-                              className={inputClass}
+                              airportsUrl="/airports.json"
                             />
+
+                            <p className="text-[9px] text-white/45 mt-1 truncate">
+                              {flightForm.originLabel || "Departure airport"}
+                            </p>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={handleSwapAirports}
+                            title="Swap airports"
+                            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-orange-500 border-[3px] border-gray-950 text-white flex items-center justify-center shadow-lg hover:bg-orange-600 transition"
+                          >
+                            <ArrowLeftRight size={13} />
+                          </button>
+
+                          <div className={fieldClass}>
+                            <label className={labelClass}>To</label>
+
+                            <AirportSelector
+                              label="ARRIVAL"
+                              value={flightForm.destination}
+                              placeholder="Select city"
+                              onChange={(iata, labelText) =>
+                                setFlightForm((prev) => ({
+                                  ...prev,
+                                  destination: iata,
+                                  destinationLabel: labelText,
+                                }))
+                              }
+                              airportsUrl="/airports.json"
+                            />
+
+                            <p className="text-[9px] text-white/45 mt-1 truncate">
+                              {flightForm.destinationLabel || "Arrival airport"}
+                            </p>
+                          </div>
+
                         </div>
-                      )}
-                    </div>
+
+                        {/* NORMAL DATES */}
+
+                        <div
+                          className={`lg:col-span-4 grid ${
+                            tripType === "round"
+                              ? "grid-cols-2"
+                              : "grid-cols-1"
+                          } gap-2.5`}
+                        >
+
+                          <div className={fieldClass}>
+                            <label className={labelClass}>Departure</label>
+
+                            <div className="flex items-center gap-2">
+                              <Calendar
+                                size={15}
+                                className="text-orange-400 shrink-0"
+                              />
+
+                              <input
+                                type="date"
+                                value={flightForm.date}
+                                min={today}
+                                onChange={(e) =>
+                                  setFlightForm((prev) => ({
+                                    ...prev,
+                                    date: e.target.value,
+                                  }))
+                                }
+                                className={inputClass}
+                              />
+                            </div>
+                          </div>
+
+                          {tripType === "round" && (
+                            <div className={fieldClass}>
+                              <label className={labelClass}>Return</label>
+
+                              <div className="flex items-center gap-2">
+                                <Calendar
+                                  size={15}
+                                  className="text-orange-400 shrink-0"
+                                />
+
+                                <input
+                                  type="date"
+                                  value={flightForm.returnDate}
+                                  min={flightForm.date || today}
+                                  onChange={(e) =>
+                                    setFlightForm((prev) => ({
+                                      ...prev,
+                                      returnDate: e.target.value,
+                                    }))
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                        </div>
+
+                      </>
+
+                    )}
 
                     {/* PASSENGERS */}
 
                     <div className={`lg:col-span-3 ${fieldClass} relative`}>
+
                       <label className={labelClass}>Passengers</label>
 
                       <button
@@ -490,23 +781,32 @@ export default function Home() {
                         }
                         className="w-full flex items-center justify-between min-h-[23px]"
                       >
+
                         <div className="flex items-center gap-2">
                           <User size={15} className="text-orange-400" />
+
                           <span className="text-xs font-bold text-white">
                             {totalPassengers}{" "}
-                            {totalPassengers === 1 ? "Passenger" : "Passengers"}
+                            {totalPassengers === 1
+                              ? "Passenger"
+                              : "Passengers"}
                           </span>
                         </div>
 
                         <ChevronDown size={15} className="text-white/60" />
+
                       </button>
 
                       <AnimatePresence>
+
                         {showHomePaxDropdown && (
+
                           <>
                             <div
                               className="fixed inset-0 z-20"
-                              onClick={() => setShowHomePaxDropdown(false)}
+                              onClick={() =>
+                                setShowHomePaxDropdown(false)
+                              }
                             />
 
                             <motion.div
@@ -515,6 +815,7 @@ export default function Home() {
                               exit={{ opacity: 0, y: 10 }}
                               className="absolute right-0 top-full mt-2 w-72 bg-gray-950 border border-white/20 rounded-2xl shadow-2xl p-4 z-30 text-white space-y-4"
                             >
+
                               {[
                                 {
                                   key: "adults",
@@ -532,20 +833,24 @@ export default function Home() {
                                   age: "Under 2 years",
                                 },
                               ].map((person) => (
+
                                 <div
                                   key={person.key}
                                   className="flex justify-between items-center"
                                 >
+
                                   <div>
                                     <p className="text-sm font-bold">
                                       {person.label}
                                     </p>
+
                                     <p className="text-[11px] text-white/50">
                                       {person.age}
                                     </p>
                                   </div>
 
                                   <div className="flex items-center gap-3">
+
                                     <button
                                       type="button"
                                       disabled={
@@ -566,15 +871,19 @@ export default function Home() {
 
                                     <button
                                       type="button"
+                                      disabled={totalPassengers >= 9}
                                       onClick={() =>
                                         updatePassenger(person.key, 1)
                                       }
-                                      className="w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-600 flex items-center justify-center"
+                                      className="w-8 h-8 rounded-full bg-orange-500 hover:bg-orange-600 disabled:opacity-30 flex items-center justify-center"
                                     >
                                       <Plus size={14} />
                                     </button>
+
                                   </div>
+
                                 </div>
+
                               ))}
 
                               <button
@@ -584,17 +893,24 @@ export default function Home() {
                               >
                                 Apply
                               </button>
+
                             </motion.div>
                           </>
+
                         )}
+
                       </AnimatePresence>
+
                     </div>
+
                   </div>
 
                   {/* CLASS AND SEARCH BUTTON */}
 
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+
                     <div className="flex items-center gap-3 border border-white/20 rounded-xl px-3 py-2.5 bg-white/5">
+
                       <span className="text-[10px] font-bold text-white/50">
                         CLASS
                       </span>
@@ -622,6 +938,7 @@ export default function Home() {
                           First Class
                         </option>
                       </select>
+
                     </div>
 
                     <button
@@ -632,23 +949,31 @@ export default function Home() {
                       <Search size={17} />
                       Search Flights
                     </button>
+
                   </div>
+
                 </div>
+
               ) : (
+
                 /* HOTEL SEARCH */
 
                 <div className="space-y-3">
+
                   <div className="flex items-center justify-between">
+
                     <div>
                       <h2 className="text-base font-bold text-white">
                         Find your perfect stay
                       </h2>
+
                       <p className="text-[11px] text-white/50 mt-0.5">
                         Discover hotels around the world.
                       </p>
                     </div>
 
                     <BedDouble className="text-orange-400" size={23} />
+
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-2.5">
@@ -678,6 +1003,7 @@ export default function Home() {
                     {/* HOTEL DATES */}
 
                     <div className="lg:col-span-4 grid grid-cols-2 gap-2.5">
+
                       <div className={fieldClass}>
                         <label className={labelClass}>Check-in</label>
 
@@ -719,11 +1045,13 @@ export default function Home() {
                           />
                         </div>
                       </div>
+
                     </div>
 
                     {/* GUESTS AND ROOMS */}
 
                     <div className="lg:col-span-4 grid grid-cols-2 gap-2.5">
+
                       <div className={fieldClass}>
                         <label className={labelClass}>Guests</label>
 
@@ -773,10 +1101,13 @@ export default function Home() {
                           ))}
                         </select>
                       </div>
+
                     </div>
+
                   </div>
 
                   <div className="flex justify-end pt-1">
+
                     <button
                       type="button"
                       onClick={handleHotelSearch}
@@ -785,14 +1116,19 @@ export default function Home() {
                       <Search size={17} />
                       Search Hotels
                     </button>
+
                   </div>
+
                 </div>
+
               )}
+
             </motion.div>
 
             {/* EXTRA LINKS */}
 
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 mt-4 text-[11px] sm:text-xs text-white/75">
+
               <button
                 onClick={() => navigate("/packages")}
                 className="flex items-center gap-1.5 hover:text-orange-400 transition"
@@ -816,8 +1152,11 @@ export default function Home() {
                 <Plane size={13} />
                 Flight Tracking
               </button>
+
             </div>
+
           </div>
+
         </section>
 
         {/* REST OF HOMEPAGE */}
@@ -831,6 +1170,7 @@ export default function Home() {
         <Tours preview />
 
         <FloatingTravelAssistant />
+
       </div>
     </>
   );
